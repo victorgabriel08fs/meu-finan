@@ -46,6 +46,7 @@ function item(patch: Partial<StatementItem>): StatementItem {
     recurrence: null,
     notes: null,
     tags: [],
+    goalId: null,
     ...patch,
   };
 }

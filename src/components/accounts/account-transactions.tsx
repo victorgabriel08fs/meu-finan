@@ -4,6 +4,7 @@ import {
   type TransactionRowData,
 } from "@/components/finance/transaction-row";
 import { dayHeaderLabel } from "@/lib/format/date";
+import { adjustmentLabel } from "@/lib/transactions/kind-label";
 import type { TransactionListItem } from "@/server/domain/transactions";
 
 type Day = { date: string; totalCents: number; items: TransactionListItem[] };
@@ -37,7 +38,7 @@ function rowData(item: TransactionListItem): TransactionRowData {
     const other = item.counterpartName ?? "outra conta";
     subtitle = item.amountCents < 0 ? `Para ${other}` : `De ${other}`;
   } else if (item.kind === "adjustment") {
-    subtitle = "Ajuste de saldo";
+    subtitle = adjustmentLabel(item.goalId);
   } else {
     subtitle = item.categoryName ?? "Sem categoria";
   }

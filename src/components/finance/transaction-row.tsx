@@ -12,6 +12,7 @@ import {
 } from "@/lib/format/date";
 import { graceLabel, nonBusinessSpoken } from "@/lib/format/due-day";
 import { brlParts } from "@/lib/format/money";
+import { adjustmentIcon, adjustmentLabel } from "@/lib/transactions/kind-label";
 import { cn } from "@/lib/utils";
 import { CategoryIcon } from "./category-icon";
 import { NonBusinessHint } from "./non-business-hint";
@@ -34,6 +35,8 @@ export type TransactionRowData = {
   subtitle?: string;
   /** Part of a recurrence: shows the ↻ mark. */
   recurring?: boolean;
+  /** An adjustment with a goal is a contribution to it ("Aporte em meta"). */
+  goalId?: string | null;
   /**
    * A pending expense due on a non-business day (flag alerta_dia_nao_util):
    * a third line says when the payment usually goes through.
@@ -82,11 +85,13 @@ export function TransactionRow({
 
   const icon = transfer
     ? "arrow-left-right"
-    : (txn.categoryIcon ?? (adjustment ? "scale" : "ellipsis"));
+    : (txn.categoryIcon ??
+      (adjustment ? adjustmentIcon(txn.goalId) : "ellipsis"));
   const color = transfer ? "transfer" : (txn.categoryColor ?? "neutral");
   const categoryText = transfer
     ? "Transferência"
-    : (txn.categoryName ?? (adjustment ? "Ajuste de saldo" : "Sem categoria"));
+    : (txn.categoryName ??
+      (adjustment ? adjustmentLabel(txn.goalId) : "Sem categoria"));
   const subtitle = txn.subtitle ?? `${categoryText} · ${txn.accountName}`;
   const todayIso = today ?? todayInTimeZone();
   const due = pending ? dueBadge(txn, todayIso) : null;
@@ -96,11 +101,12 @@ export function TransactionRow({
   const dayLabel = relativeDayLabel(txn.occurredOn, todayIso).toLowerCase();
   const label = [
     txn.description,
-    `${KIND_LABEL[txn.kind].toLowerCase()} de ${spokenAmount(
+    `${(adjustment ? adjustmentLabel(txn.goalId) : KIND_LABEL[txn.kind]).toLowerCase()} de ${spokenAmount(
       txn.amountCents,
       brlParts(txn.amountCents, { sign: "never" }),
     )}`,
-    subtitle.replace(" · ", ", "),
+    // An adjustment's kind is already spoken: only the account follows.
+    adjustment ? txn.accountName : subtitle.replace(" · ", ", "),
     // A caller's subtitle may already carry the day.
     subtitle.toLowerCase().includes(dayLabel) ? null : dayLabel,
     txn.installment

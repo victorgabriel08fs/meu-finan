@@ -21,6 +21,7 @@ import { categoryLabel } from "@/lib/categories/hierarchy";
 import { isInGrace } from "@/lib/finance/business-days";
 import { fullDateLabel, relativeDayLabel } from "@/lib/format/date";
 import { graceLabel, nonBusinessDetail } from "@/lib/format/due-day";
+import { adjustmentIcon, adjustmentLabel } from "@/lib/transactions/kind-label";
 import type { ShareTarget } from "@/server/domain/sharing/groups";
 import type { TagItem } from "@/server/domain/tags";
 import {
@@ -155,6 +156,8 @@ export function TransactionDetailSheet({
   const pending = item.status === "pending";
   const transfer = item.kind === "transfer";
   const adjustment = item.kind === "adjustment";
+  // A contribution to a goal without a linked account (doc 02 §6.10).
+  const goalId = adjustment ? item.goalId : null;
   const status = statusOf(item, today);
   const nonBusiness =
     pending && item.kind === "expense" ? (item.nonBusinessDue ?? null) : null;
@@ -368,6 +371,7 @@ export function TransactionDetailSheet({
             onPendingChange={setSaving}
             onDone={() => setMode("view")}
             chooseScope={chooseScope}
+            today={today}
           />
         ) : (
           <div className="flex flex-col gap-5 pb-2">
@@ -376,7 +380,8 @@ export function TransactionDetailSheet({
                 icon={
                   transfer
                     ? "arrow-left-right"
-                    : (item.categoryIcon ?? (adjustment ? "scale" : "ellipsis"))
+                    : (item.categoryIcon ??
+                      (adjustment ? adjustmentIcon(goalId) : "ellipsis"))
                 }
                 color={
                   transfer ? "transfer" : (item.categoryColor ?? "neutral")
@@ -394,7 +399,7 @@ export function TransactionDetailSheet({
               <div className="flex flex-wrap justify-center gap-1.5">
                 <Badge tone={status.tone}>{status.label}</Badge>
                 <Badge tone={transfer ? "transfer" : "neutral"}>
-                  {KIND_LABEL[item.kind]}
+                  {adjustment ? adjustmentLabel(goalId) : KIND_LABEL[item.kind]}
                 </Badge>
                 {item.installment ? (
                   <Badge>
@@ -418,10 +423,16 @@ export function TransactionDetailSheet({
                 </>
               ) : (
                 <>
-                  <Fact label="Categoria">
-                    {categoryText ??
-                      (adjustment ? "Ajuste de saldo" : "Sem categoria")}
-                  </Fact>
+                  {/* A goal contribution has no category; its goal's name
+                      would need another read, so the line is left out. */}
+                  {goalId ? null : (
+                    <Fact label="Categoria">
+                      {categoryText ??
+                        (adjustment
+                          ? adjustmentLabel(goalId)
+                          : "Sem categoria")}
+                    </Fact>
+                  )}
                   <Fact label="Conta">{item.accountName}</Fact>
                 </>
               )}
@@ -491,6 +502,16 @@ export function TransactionDetailSheet({
                 </Fact>
               ) : null}
             </dl>
+            {goalId ? (
+              <div className="flex flex-col items-start gap-1">
+                <p className="text-caption text-fg-3">
+                  Excluir este lançamento tira o valor do guardado da meta.
+                </p>
+                <Button asChild variant="ghost" className="-ml-5">
+                  <Link href={`/planejar/metas/${goalId}`}>Ver meta</Link>
+                </Button>
+              </div>
+            ) : null}
           </div>
         )}
       </SheetContent>
