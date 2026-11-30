@@ -445,6 +445,7 @@ describe("AccountTransactions", () => {
     recurrence: null,
     notes: null,
     tags: [],
+    goalId: null,
     ...overrides,
   });
 

@@ -44,6 +44,11 @@ type TransactionEditFormProps = {
    * sheet footer shows the choices); null when the user goes back.
    */
   chooseScope: () => Promise<EditScope | null>;
+  /**
+   * `YYYY-MM-DD`: a contribution to a goal (an adjustment with a goal) left
+   * the account on its day, so its date goes up to today.
+   */
+  today?: string;
 };
 
 type Errors = { amount?: string; date?: string; form?: string };
@@ -65,6 +70,7 @@ export function TransactionEditForm({
   onDone,
   onPendingChange,
   chooseScope,
+  today,
 }: TransactionEditFormProps) {
   const ids = useId();
   const amountRef = useRef<HTMLInputElement>(null);
@@ -78,6 +84,7 @@ export function TransactionEditForm({
   const [errors, setErrors] = useState<Errors>({});
 
   const editsAmount = item.kind !== "adjustment";
+  const maxDate = item.kind === "adjustment" && item.goalId ? today : undefined;
   const editsCategory = item.kind === "income" || item.kind === "expense";
   // Active categories of the type, as a tree ("Mercado › Feira"); an
   // archived one only when it is the entry's own, so it does not read as
@@ -119,7 +126,11 @@ export function TransactionEditForm({
     const cents = editsAmount ? parseBRLToCents(amount) : null;
     const nextErrors: Errors = {
       amount: editsAmount ? amountError(cents) : undefined,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? undefined : "Escolha uma data",
+      date: !/^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? "Escolha uma data"
+        : maxDate && date > maxDate
+          ? "Escolha hoje ou uma data passada"
+          : undefined,
     };
     if (nextErrors.amount || nextErrors.date) {
       setErrors(nextErrors);
@@ -253,6 +264,10 @@ export function TransactionEditForm({
             </p>
           ) : null}
         </div>
+      ) : maxDate ? (
+        <p className="text-caption text-fg-3">
+          Para mudar o valor, exclua e aporte de novo.
+        </p>
       ) : null}
 
       {editsCategory ? (
@@ -287,6 +302,7 @@ export function TransactionEditForm({
           id={`${ids}-date`}
           type="date"
           required
+          max={maxDate}
           value={date}
           aria-invalid={errors.date ? true : undefined}
           aria-describedby={

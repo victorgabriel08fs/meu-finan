@@ -23,7 +23,11 @@ import {
 import { discardCreatedAction } from "@/server/actions/transactions";
 import type { ContributionResult } from "@/server/domain/goals";
 import { MoneyField } from "../form/money-field";
-import { contributionMessage } from "./detail-model";
+import {
+  contributionErrors,
+  contributionMessage,
+  contributionPayload,
+} from "./detail-model";
 
 /** An account the money can leave from: not a card, not the goal's own. */
 export type ContributionSource = {
@@ -48,14 +52,17 @@ export type ContributionGoal = {
 type Errors = Partial<Record<"amount" | "account" | "date" | "form", string>>;
 
 const NETWORK_ERROR = "Não conseguimos salvar. Verifique a conexão.";
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** "Não sai de conta": the contribution only adds to the saved amount. */
+const NO_SOURCE = "";
 
 /**
  * "Aportar" (doc 02 §6.10): the amount (the planned monthly contribution to
  * start with) and, when the goal has a linked account, the account the money
  * leaves and the date — saved as a transfer, scheduled when dated ahead.
- * Without a linked account the amount adds to the value saved by hand. The
- * toast offers "Desfazer" (doc 02 §2.6).
+ * Without a linked account the amount adds to the value saved by hand and,
+ * optionally, leaves one of the accounts (dated today or earlier; "Não sai de
+ * conta" by default). The toast offers "Desfazer" (doc 02 §2.6).
  */
 export function ContributeSheet({
   goal,
@@ -64,7 +71,10 @@ export function ContributeSheet({
   onDone,
 }: {
   goal: ContributionGoal;
-  /** Regular accounts other than the goal's; the first one is preselected. */
+  /**
+   * Regular accounts other than the goal's, no benefits; the first one is
+   * preselected on a linked goal.
+   */
   sources: ContributionSource[];
   /** `YYYY-MM-DD`, the default date. */
   today: string;
@@ -76,12 +86,15 @@ export function ContributeSheet({
   const [amount, setAmount] = useState<number | null>(
     goal.monthlyPlanCents > 0 ? goal.monthlyPlanCents : null,
   );
-  const [fromId, setFromId] = useState(sources[0]?.id ?? "");
+  const { linked } = goal;
+  const [fromId, setFromId] = useState(
+    linked ? (sources[0]?.id ?? NO_SOURCE) : NO_SOURCE,
+  );
   const [date, setDate] = useState(today);
   const [errors, setErrors] = useState<Errors>({});
   const { executeAsync, isPending } = useAction(contributeToGoalAction);
-  const { linked } = goal;
   const scheduled = linked && date > today;
+  const fromName = sources.find((source) => source.id === fromId)?.name;
   const remainingCents = Math.max(0, goal.targetCents - goal.currentCents);
 
   async function undo(result: ContributionResult, amountCents: number) {
@@ -89,7 +102,13 @@ export function ContributeSheet({
       const response =
         result.kind === "transfer"
           ? await discardCreatedAction({ transferId: result.transferId })
-          : await undoGoalContributionAction({ goalId: goal.id, amountCents });
+          : await undoGoalContributionAction({
+              goalId: goal.id,
+              amountCents,
+              ...(result.transactionId
+                ? { transactionId: result.transactionId }
+                : {}),
+            });
       const message = actionErrorMessage(response);
       if (message) {
         toast.error(message);
@@ -103,13 +122,15 @@ export function ContributeSheet({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found: Errors = {};
-    if (amount === null || amount <= 0) {
-      found.amount = "O valor precisa ser maior que zero.";
-    }
-    if (linked && !fromId)
-      found.account = "Escolha de qual conta sai o aporte.";
-    if (linked && !ISO_DATE.test(date)) found.date = "Escolha a data.";
+    const form = {
+      goalId: goal.id,
+      linked,
+      amountCents: amount,
+      fromId,
+      date,
+      requestId,
+    };
+    const found: Errors = contributionErrors(form, today);
     setErrors(found);
     if (Object.values(found).some(Boolean) || amount === null) {
       // After the errors render: focus (and scroll to) the first invalid field.
@@ -125,11 +146,9 @@ export function ContributeSheet({
 
     const amountCents = amount;
     const occurredOn = date;
-    const result = await executeAsync({
-      goalId: goal.id,
-      amountCents,
-      ...(linked ? { fromAccountId: fromId, occurredOn, requestId } : {}),
-    }).catch(() => undefined);
+    const result = await executeAsync(
+      contributionPayload({ ...form, amountCents }),
+    ).catch(() => undefined);
     const data = result?.data;
     if (data) {
       onDone();
@@ -236,114 +255,162 @@ export function ContributeSheet({
           }
         />
 
-        {linked ? (
-          <>
-            <fieldset className="min-w-0">
-              <legend className="mb-2 text-callout font-semibold text-fg">
-                De qual conta sai
-              </legend>
-              <div
-                className={cn(
-                  "overflow-hidden rounded-control border border-border-strong/40 [&>label+label]:border-t [&>label+label]:border-border",
-                  errors.account && "border-danger",
-                )}
-              >
-                {sources.map((source) => (
-                  <label
-                    key={source.id}
-                    className="flex min-h-15 cursor-pointer items-center gap-3 px-3 py-2 transition-colors duration-100 has-checked:bg-primary-soft/60 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus"
-                  >
-                    <input
-                      type="radio"
-                      name={`${id}-from`}
-                      value={source.id}
-                      checked={fromId === source.id}
-                      onChange={() => {
-                        setFromId(source.id);
-                        setErrors((current) => ({
-                          ...current,
-                          account: undefined,
-                        }));
-                      }}
-                      aria-invalid={errors.account ? true : undefined}
-                      aria-describedby={
-                        errors.account ? `${id}-account-error` : undefined
-                      }
-                      className="sr-only"
-                    />
-                    <CategoryIcon
-                      icon={source.icon}
-                      color={source.color}
-                      size="sm"
-                      shape="square"
-                      className="size-9 rounded-chip"
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-body font-semibold text-fg">
-                        {source.name}
-                      </span>
-                      <Money
-                        cents={source.balanceCents}
-                        variant="caption"
-                        tone="neutral"
-                        className="text-fg-3"
-                      />
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex size-5.5 shrink-0 items-center justify-center rounded-full border-2",
-                        fromId === source.id
-                          ? "border-primary"
-                          : "border-border-strong",
-                      )}
-                    >
-                      {fromId === source.id ? (
-                        <span className="size-2.5 rounded-full bg-primary" />
-                      ) : null}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <FieldError id={`${id}-account-error`} className="mt-2">
-                {errors.account}
-              </FieldError>
-            </fieldset>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-date`}>Data</Label>
-              <Input
-                id={`${id}-date`}
-                type="date"
-                value={date}
-                onChange={(event) => {
-                  setDate(event.target.value);
-                  setErrors((current) => ({ ...current, date: undefined }));
-                }}
-                aria-invalid={errors.date ? true : undefined}
-                aria-describedby={[
-                  `${id}-date-hint`,
-                  errors.date ? `${id}-date-error` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                className="tabular-nums"
-              />
-              <p id={`${id}-date-hint`} className="text-caption text-fg-3">
-                {scheduled
-                  ? "Com data futura, o aporte fica agendado até o dia."
-                  : `O valor sai da conta escolhida e entra em ${goal.accountName}.`}
-              </p>
-              <FieldError id={`${id}-date-error`}>{errors.date}</FieldError>
-            </div>
-          </>
+        {linked || sources.length > 0 ? (
+          <SourcePicker
+            id={id}
+            options={
+              linked
+                ? sources
+                : [
+                    {
+                      id: NO_SOURCE,
+                      name: "Não sai de conta",
+                      caption: "Só soma ao valor guardado",
+                      icon: "piggy-bank",
+                      color: "neutral",
+                    },
+                    ...sources,
+                  ]
+            }
+            value={fromId}
+            onChange={(value) => {
+              setFromId(value);
+              setErrors((current) => ({ ...current, account: undefined }));
+            }}
+            error={errors.account}
+          />
         ) : (
           <p className="flex items-start gap-3 rounded-control bg-surface-2 px-4 py-3 text-callout text-fg-2">
             <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             Sem conta vinculada, o aporte soma ao valor já guardado.
           </p>
         )}
+
+        {linked || fromId ? (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-date`}>Data</Label>
+            <Input
+              id={`${id}-date`}
+              type="date"
+              value={date}
+              max={linked ? undefined : today}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setErrors((current) => ({ ...current, date: undefined }));
+              }}
+              aria-invalid={errors.date ? true : undefined}
+              aria-describedby={[
+                `${id}-date-hint`,
+                errors.date ? `${id}-date-error` : null,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              className="tabular-nums"
+            />
+            <p id={`${id}-date-hint`} className="text-caption text-fg-3">
+              {!linked
+                ? `O valor sai de ${fromName} e soma ao guardado da meta.`
+                : scheduled
+                  ? "Com data futura, o aporte fica agendado até o dia."
+                  : `O valor sai da conta escolhida e entra em ${goal.accountName}.`}
+            </p>
+            <FieldError id={`${id}-date-error`}>{errors.date}</FieldError>
+          </div>
+        ) : null}
       </form>
     </SheetContent>
+  );
+}
+
+type SourceOption = {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  /** Under the name: the balance, or this text when there is none. */
+  balanceCents?: number;
+  caption?: string;
+};
+
+/** "De qual conta sai": one radio per account, as rows with the balance. */
+function SourcePicker({
+  id,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  options: SourceOption[];
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-callout font-semibold text-fg">
+        De qual conta sai
+      </legend>
+      <div
+        className={cn(
+          "overflow-hidden rounded-control border border-border-strong/40 [&>label+label]:border-t [&>label+label]:border-border",
+          error && "border-danger",
+        )}
+      >
+        {options.map((option) => (
+          <label
+            key={option.id || "none"}
+            className="flex min-h-15 cursor-pointer items-center gap-3 px-3 py-2 transition-colors duration-100 has-checked:bg-primary-soft/60 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus"
+          >
+            <input
+              type="radio"
+              name={`${id}-from`}
+              value={option.id}
+              checked={value === option.id}
+              onChange={() => onChange(option.id)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-account-error` : undefined}
+              className="sr-only"
+            />
+            <CategoryIcon
+              icon={option.icon}
+              color={option.color}
+              size="sm"
+              shape="square"
+              className="size-9 rounded-chip"
+            />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-body font-semibold text-fg">
+                {option.name}
+              </span>
+              {option.balanceCents !== undefined ? (
+                <Money
+                  cents={option.balanceCents}
+                  variant="caption"
+                  tone="neutral"
+                  className="text-fg-3"
+                />
+              ) : (
+                <span className="text-caption text-fg-3">{option.caption}</span>
+              )}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-5.5 shrink-0 items-center justify-center rounded-full border-2",
+                value === option.id ? "border-primary" : "border-border-strong",
+              )}
+            >
+              {value === option.id ? (
+                <span className="size-2.5 rounded-full bg-primary" />
+              ) : null}
+            </span>
+          </label>
+        ))}
+      </div>
+      <FieldError id={`${id}-account-error`} className="mt-2">
+        {error}
+      </FieldError>
+    </fieldset>
   );
 }

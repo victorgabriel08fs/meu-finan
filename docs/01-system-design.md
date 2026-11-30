@@ -567,7 +567,7 @@ create table transactions (
   installment_plan_id  uuid references installment_plans(id) on delete cascade,
   installment_number   smallint,
   recurrence_id        uuid references recurrences(id) on delete set null,
-  goal_id              uuid references goals(id) on delete set null,
+  goal_id              uuid references goals(id) on delete set null,  -- aporte de meta sem conta vinculada (kind = adjustment); excluir/restaurar ajusta goals.initial_cents
   import_id            uuid references imports(id) on delete set null,
   external_id          text,                -- FITID do OFX / hash do CSV
   attachment_pathname  text,
@@ -1033,7 +1033,7 @@ export const requireUser = cache(async () => {
 | Cartões | `upsertCardDetails`, `payInvoice(invoiceId, fromAccountId, amountCents, date)` | pagamento parcial permitido |
 | Categorias | `createCategory`, `updateCategory`, `mergeCategories(from, into)`, `setCategoryArchived(id, archived, moveTo?)`, `reorderCategories(kind, orderedIds)`, `categoryDetail(range, period)` | mesclar e arquivar com `moveTo` movem lançamentos, recorrências, regras e orçamentos numa transação (as duas categorias travadas por id, `FOR UPDATE`); `reorderCategories` recusa uma lista diferente das ativas do tipo; `categoryDetail` devolve `null` para id que não é da pessoa |
 | Orçamentos | `upsertBudget`, `deleteBudget`, `copyBudgetsFromPreviousMonth(month)` | |
-| Metas | `createGoal`, `updateGoal`, `contributeToGoal(goalId, amountCents, fromAccountId?)` | aporte com conta vinculada vira transferência |
+| Metas | `createGoal`, `updateGoal`, `contributeToGoal(goalId, amountCents, fromAccountId?, occurredOn?, requestId?)`, `undoGoalContribution(goalId, amountCents, transactionId?)` | aporte com conta vinculada vira transferência; sem conta vinculada e com conta de origem vira um lançamento `adjustment` com `goal_id` (valor negativo, pago, sem categoria; a data não passa de hoje; cartão e benefício não servem de origem) e soma a `initial_cents` na mesma transação; sem conta de origem só soma. Excluir o lançamento (ou descartá-lo, ou Desfazer no aviso) tira o valor do guardado, restaurá-lo devolve; o valor usado é o da linha, e o guardado nunca fica abaixo de zero |
 | Simulador | `saveSimulation`, `deleteSimulation` | |
 | Importação | `parseImport(importId)`, `confirmImport(importId, rows)` | |
 | Ajustes | `updateSettings`, `subscribePush`, `unsubscribePush`, `syncPushDevice`, `sendTestPush` | as de push atrás da flag `notificacoes_push` (desligar e sincronizar o aparelho funcionam sempre); o teste vai só para este aparelho, no máximo 3 por minuto |

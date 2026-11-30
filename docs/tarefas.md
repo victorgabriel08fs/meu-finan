@@ -240,6 +240,15 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 
 ## Entregue
 
+### Aporte de meta saindo de uma conta (versão 0.14.0) — 30/11/2026
+
+- [x] Na meta sem conta vinculada, "Aportar" oferece "De qual conta sai" (padrão "Não sai de conta"). Com conta: lançamento `adjustment` com `goal_id` (sem categoria, pago, "Aporte · meta") e soma ao guardado, numa transação; idempotente por `requestId`. Meta vinculada não mudou.
+- [x] Excluir, descartar ou Desfazer o aporte tira o valor do guardado; restaurar devolve. Aporte de meta não aceita data futura, cartão, benefício nem "pendente" (também na edição).
+- [x] Extrato, conta e detalhe mostram "Aporte em meta" (ícone `piggy-bank`); novidade "Aporte saindo de uma conta" (`since` 2026-11-30).
+- [x] Testes: integração (`goals.integration.test.ts`), unitários e e2e (`e2e/metas-aporte-conta.spec.ts`).
+- Decisões: sem flag; o aporte é ajuste, não despesa (fora de Entradas, Saídas e Saldo do mês do Extrato; sai do saldo da conta e do patrimônio).
+- Fica para depois: histórico de "aportes realizados" de meta sem conta a partir dos lançamentos com `goal_id`; marcar `goal_id` nas pernas da transferência da meta vinculada; aporte agendado em meta sem conta; patrimônio contar o guardado de metas sem conta (hoje: vincular a meta a uma caixinha); aviso `goal_reached`.
+
 ### Entrar com Google (versão 0.13.0) — 18/11/2026
 
 - [x] **Google só por vínculo explícito** (doc 01 §11.2 e ADR-15): "Continuar com o Google" em `/entrar` e card "Conta Google" em Ajustes › Segurança (vincular e desvincular). Sem cadastro pelo Google, sem vínculo pelo e-mail, sem tokens guardados; índice único em `account` (migração 0020).

@@ -122,6 +122,7 @@ export function toRowData(item: StatementItem): TransactionRowData {
     installment: item.installment,
     recurring: item.recurring,
     nonBusinessDue: item.nonBusinessDue ?? null,
+    goalId: item.goalId,
   };
   if (item.kind === "transfer") {
     row.subtitle =

@@ -21,6 +21,7 @@ import { toastWithUndo } from "@/components/ui/toast";
 import { dayHeaderLabel, relativeDayLabel } from "@/lib/format/date";
 import { nonBusinessSpoken } from "@/lib/format/due-day";
 import { formatBRL } from "@/lib/format/money";
+import { adjustmentLabel } from "@/lib/transactions/kind-label";
 import {
   deleteTransactionAction,
   restoreTransactionsAction,
@@ -354,10 +355,12 @@ function rowLabel(item: StatementItem, today: string): string {
       ? item.amountCents < 0
         ? `de ${item.accountName} para ${item.counterpartName ?? "outra conta"}`
         : `de ${item.counterpartName ?? "outra conta"} para ${item.accountName}`
-      : `${item.categoryName ?? "sem categoria"}, ${item.accountName}`;
+      : item.kind === "adjustment"
+        ? item.accountName
+        : `${item.categoryName ?? "sem categoria"}, ${item.accountName}`;
   return [
     item.description,
-    `${KIND_WORD[item.kind]} de ${formatBRL(Math.abs(item.amountCents))}`,
+    `${item.kind === "adjustment" ? adjustmentLabel(item.goalId).toLowerCase() : KIND_WORD[item.kind]} de ${formatBRL(Math.abs(item.amountCents))}`,
     where,
     relativeDayLabel(item.occurredOn, today).toLowerCase(),
     statusOf(item, today).label.toLowerCase(),

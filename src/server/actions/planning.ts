@@ -237,7 +237,8 @@ export const updatePreferencesAction = authAction
 
 /**
  * "Aportar" (doc 02 §6.10): a transfer into the goal's linked account, or an
- * amount added to what was saved by hand when the goal has none.
+ * amount added to what was saved by hand when the goal has none (leaving the
+ * chosen account, when there is one, as an entry with the goal's id).
  */
 export const contributeToGoalAction = authAction
   .inputSchema(
@@ -259,15 +260,30 @@ export const contributeToGoalAction = authAction
     return result;
   });
 
-/** "Desfazer" of a contribution without a linked account (a transfer is discarded instead). */
+/**
+ * "Desfazer" of a contribution without a linked account (a transfer is
+ * discarded instead); `transactionId` when the money left an account.
+ */
 export const undoGoalContributionAction = authAction
-  .inputSchema(z.object({ goalId: idSchema, amountCents }))
-  .action(async ({ parsedInput: { goalId, amountCents }, ctx: { user } }) => {
-    const result = await undoGoalContribution(
-      await getUserContext(user.id),
-      goalId,
+  .inputSchema(
+    z.object({
+      goalId: idSchema,
       amountCents,
-    );
-    refresh();
-    return result;
-  });
+      transactionId: idSchema.optional(),
+    }),
+  )
+  .action(
+    async ({
+      parsedInput: { goalId, amountCents, transactionId },
+      ctx: { user },
+    }) => {
+      const result = await undoGoalContribution(
+        await getUserContext(user.id),
+        goalId,
+        amountCents,
+        transactionId,
+      );
+      refresh();
+      return result;
+    },
+  );
