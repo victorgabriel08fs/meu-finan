@@ -8,7 +8,7 @@ import { GoalDetailView } from "@/components/planning/goals/goal-detail";
 import { GOALS_HREF } from "@/components/planning/goals/model";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { toYearMonth } from "@/lib/finance";
+import { isBenefitType, toYearMonth } from "@/lib/finance";
 import { requireUser } from "@/server/dal";
 import { getUserContext } from "@/server/domain/context";
 import { getGoal, goalContributions } from "@/server/domain/goals";
@@ -97,8 +97,12 @@ async function GoalDetail({
         name: account.name,
         balanceCents: account.balanceCents,
       }))}
+      // Benefits (meal and food cards) never fund a contribution either.
       sources={regular
-        .filter((account) => account.id !== goal.accountId)
+        .filter(
+          (account) =>
+            account.id !== goal.accountId && !isBenefitType(account.type),
+        )
         .map((account) => ({
           id: account.id,
           name: account.name,

@@ -7,8 +7,11 @@ import {
 } from "@/lib/finance";
 import { NBSP } from "@/lib/format/money";
 import {
+  type ContributionForm,
   chartSummary,
+  contributionErrors,
   contributionMessage,
+  contributionPayload,
   DEFAULT_PROJECTION_MONTHS,
   type GoalChartInput,
   type GoalHistoryMonth,
@@ -355,11 +358,92 @@ describe("texts", () => {
     expect(
       message({ kind: "transfer", scheduled: true, achieved: false }),
     ).toBe("Aporte de R$ 500,00 agendado para 20/out");
-    expect(message({ kind: "saved", achieved: false })).toBe(
-      "Aporte de R$ 500,00 somado ao valor guardado",
+    expect(
+      message({ kind: "saved", achieved: false, fromAccountName: null }),
+    ).toBe("Aporte de R$ 500,00 somado ao valor guardado");
+    expect(
+      message({
+        kind: "saved",
+        achieved: false,
+        fromAccountName: "Conta principal",
+      }),
+    ).toBe("Aporte de R$ 500,00 saiu de Conta principal e somou ao guardado");
+    expect(
+      message({ kind: "saved", achieved: true, fromAccountName: null }),
+    ).toBe("Você atingiu a meta Viagem. Que tal a próxima?");
+    expect(
+      message({
+        kind: "saved",
+        achieved: true,
+        fromAccountName: "Conta principal",
+      }),
+    ).toBe("Você atingiu a meta Viagem. Que tal a próxima?");
+  });
+});
+
+describe("contribution form", () => {
+  const form = (patch: Partial<ContributionForm> = {}): ContributionForm => ({
+    goalId: "g1",
+    linked: false,
+    amountCents: 10_000,
+    fromId: "",
+    date: "2026-10-14",
+    requestId: "r1",
+    ...patch,
+  });
+  const today = "2026-10-14";
+
+  it("needs only the amount on a goal without an account, when no account is picked", () => {
+    expect(contributionErrors(form(), today)).toEqual({});
+    expect(contributionErrors(form({ date: "" }), today)).toEqual({});
+    expect(contributionErrors(form({ amountCents: null }), today)).toEqual({
+      amount: "O valor precisa ser maior que zero.",
+    });
+    expect(contributionErrors(form({ amountCents: 0 }), today).amount).toBe(
+      "O valor precisa ser maior que zero.",
     );
-    expect(message({ kind: "saved", achieved: true })).toBe(
-      "Você atingiu a meta Viagem. Que tal a próxima?",
+  });
+
+  it("refuses a future date when the money leaves an account of a goal without one", () => {
+    expect(
+      contributionErrors(form({ fromId: "a1", date: "2026-09-30" }), today),
+    ).toEqual({});
+    expect(
+      contributionErrors(form({ fromId: "a1", date: "2026-10-15" }), today),
+    ).toEqual({ date: "Escolha hoje ou uma data passada." });
+    expect(contributionErrors(form({ fromId: "a1", date: "" }), today)).toEqual(
+      { date: "Escolha a data." },
     );
+  });
+
+  it("needs the account on a linked goal and lets it schedule", () => {
+    expect(contributionErrors(form({ linked: true }), today)).toEqual({
+      account: "Escolha de qual conta sai o aporte.",
+    });
+    expect(
+      contributionErrors(
+        form({ linked: true, fromId: "a1", date: "2026-11-01" }),
+        today,
+      ),
+    ).toEqual({});
+  });
+
+  it("sends the account, date and request id only when the money leaves an account", () => {
+    expect(contributionPayload({ ...form(), amountCents: 10_000 })).toEqual({
+      goalId: "g1",
+      amountCents: 10_000,
+    });
+    expect(
+      contributionPayload({
+        ...form({ fromId: "a1", date: "2026-10-10" }),
+        amountCents: 10_000,
+      }),
+    ).toEqual({
+      goalId: "g1",
+      amountCents: 10_000,
+      fromAccountId: "a1",
+      occurredOn: "2026-10-10",
+      requestId: "r1",
+    });
   });
 });

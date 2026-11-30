@@ -291,7 +291,7 @@ export function chartSummary(model: GoalChartModel, hidden: boolean): string {
 
 export type ContributionOutcome =
   | { kind: "transfer"; scheduled: boolean; achieved: boolean }
-  | { kind: "saved"; achieved: boolean };
+  | { kind: "saved"; achieved: boolean; fromAccountName: string | null };
 
 /** The toast after "Aportar" (doc 02 §10.3), shown with "Desfazer". */
 export function contributionMessage(input: {
@@ -306,8 +306,81 @@ export function contributionMessage(input: {
     return `Você atingiu a meta ${input.goalName}. Que tal a próxima?`;
   }
   const base = `Aporte de ${formatBRL(input.amountCents)}`;
-  if (outcome.kind === "saved") return `${base} somado ao valor guardado`;
+  if (outcome.kind === "saved") {
+    return outcome.fromAccountName
+      ? `${base} saiu de ${outcome.fromAccountName} e somou ao guardado`
+      : `${base} somado ao valor guardado`;
+  }
   return outcome.scheduled
     ? `${base} agendado para ${shortDateLabel(input.occurredOn)}`
     : `${base} registrado`;
+}
+
+export type ContributionForm = {
+  goalId: string;
+  /** Linked to an active account: the contribution is a transfer into it. */
+  linked: boolean;
+  amountCents: number | null;
+  /** The account the money leaves; "" = none ("Não sai de conta", only without a linked account). */
+  fromId: string;
+  /** `YYYY-MM-DD` */
+  date: string;
+  requestId: string;
+};
+
+export type ContributionErrors = Partial<
+  Record<"amount" | "account" | "date", string>
+>;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The checks the "Aportar" sheet makes before sending (the server checks them
+ * again). A linked goal needs the account and a date (a future one
+ * schedules); a goal without one needs a date only when the money leaves an
+ * account, and never a future one.
+ */
+export function contributionErrors(
+  form: ContributionForm,
+  today: string,
+): ContributionErrors {
+  const errors: ContributionErrors = {};
+  if (form.amountCents === null || form.amountCents <= 0) {
+    errors.amount = "O valor precisa ser maior que zero.";
+  }
+  if (form.linked && !form.fromId) {
+    errors.account = "Escolha de qual conta sai o aporte.";
+  }
+  if (form.linked || form.fromId) {
+    if (!ISO_DATE.test(form.date)) errors.date = "Escolha a data.";
+    else if (!form.linked && form.date > today) {
+      errors.date = "Escolha hoje ou uma data passada.";
+    }
+  }
+  return errors;
+}
+
+/**
+ * What the sheet sends to contributeToGoalAction: the account, date and
+ * request id only when the money leaves an account.
+ */
+export function contributionPayload(
+  form: ContributionForm & {
+    amountCents: number;
+  },
+): {
+  goalId: string;
+  amountCents: number;
+  fromAccountId?: string;
+  occurredOn?: string;
+  requestId?: string;
+} {
+  const base = { goalId: form.goalId, amountCents: form.amountCents };
+  if (!form.fromId) return base;
+  return {
+    ...base,
+    fromAccountId: form.fromId,
+    occurredOn: form.date,
+    requestId: form.requestId,
+  };
 }
