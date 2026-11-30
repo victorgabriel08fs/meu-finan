@@ -578,6 +578,20 @@ export const TIPS: readonly Tip[] = [
     icon: "key",
     link: { href: "/ajustes/seguranca", label: "Vincular" },
   },
+
+  // Novidades de 30/nov/2026 --------------------------------------------------
+  {
+    id: "novidade-aporte-de-uma-conta",
+    kind: "novidade",
+    routes: [],
+    anchor: null,
+    title: "Aporte saindo de uma conta",
+    body: "Nas metas sem conta vinculada, o aporte agora pode sair de uma das suas contas: o saldo dela diminui e o valor soma ao guardado.",
+    since: "2026-11-30",
+    order: 34,
+    icon: "target",
+    link: { href: "/planejar/metas", label: "Ver metas" },
+  },
 ];
 
 /** A screen shows at most this many tips in a row (doc 02 §6.2). */

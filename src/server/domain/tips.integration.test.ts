@@ -216,6 +216,7 @@ describe("tips per user", () => {
         context: state.context,
       }),
     ).toEqual([
+      "novidade-aporte-de-uma-conta",
       "novidade-exportar-e-excluir",
       "novidade-prumo",
       "novidade-etiquetas",
