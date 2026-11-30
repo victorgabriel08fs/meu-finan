@@ -5,6 +5,7 @@ import { uuidv7 } from "uuidv7";
 import {
   addMonths,
   type GoalProjection,
+  isBenefitType,
   iso,
   isoMonth,
   monthStart,
@@ -24,6 +25,7 @@ import {
 import { type AccountListItem, listAccounts, requireAccount } from "./accounts";
 import type { UserContext } from "./context";
 import { DomainError, notFound } from "./errors";
+import { revertGoalContributions } from "./goal-ledger";
 import { getMarketRates, type MarketRates } from "./rates";
 import { accountsOf } from "./request-reads";
 import { createTransfer } from "./transactions";
@@ -369,11 +371,19 @@ export async function archiveGoal(ctx: UserContext, id: string): Promise<void> {
 
 export type ContributionInput = {
   amountCents: number;
-  /** Linked goals: the account the money leaves (not the goal's own, not a card). */
+  /**
+   * The account the money leaves (not a card nor a benefit). Required for a
+   * linked goal (not its own account); optional for a goal without one, where
+   * leaving it out only adds to the saved amount.
+   */
   fromAccountId?: string | null;
-  /** Linked goals: date of the transfer, `YYYY-MM-DD`; today by default. A future date schedules it. */
+  /**
+   * Date of the entry, `YYYY-MM-DD`; today by default. On a linked goal a
+   * future date schedules the transfer; on a goal without one it must be
+   * today or earlier.
+   */
   occurredOn?: string;
-  /** Linked goals: client-generated id of the transfer, so a resubmission creates nothing new. */
+  /** Client-generated id of the entry, so a resubmission creates nothing new. */
   requestId?: string;
 };
 
@@ -391,6 +401,10 @@ export type ContributionResult =
       /** The saved amount after the contribution. */
       savedCents: number;
       achieved: boolean;
+      /** The ledger entry when the money left an account; null otherwise. */
+      transactionId: string | null;
+      /** Name of the account the money left, when it did. */
+      fromAccountName: string | null;
     };
 
 function assertContribution(amountCents: number) {
@@ -399,11 +413,23 @@ function assertContribution(amountCents: number) {
   }
 }
 
+/** Cards and benefits never fund a contribution (they are not money kept). */
+function assertSource(type: string) {
+  if (type === "credit_card") {
+    throw new DomainError("O aporte sai de uma conta, não de um cartão.");
+  }
+  if (isBenefitType(type)) {
+    throw new DomainError("O aporte sai de uma conta, não de um benefício.");
+  }
+}
+
 /**
  * "Aportar" (doc 01 §7.2 contributeToGoal, doc 02 §6.10). With an active
  * linked account the contribution is a transfer from another account into it
  * ("Aporte · <meta>"); without one, the amount is added to the value saved by
- * hand. Both the goal and the source account must be the user's.
+ * hand and, when the person picks the account it leaves, an `adjustment`
+ * entry with the goal's id takes it out of that account. Both the goal and
+ * the source account must be the user's.
  */
 export async function contributeToGoal(
   ctx: UserContext,
@@ -444,6 +470,12 @@ export async function contributeToGoal(
     : [];
 
   if (!linked) {
+    if (input.fromAccountId) {
+      return contributeFromAccount(ctx, goal.id, {
+        ...input,
+        fromAccountId: input.fromAccountId,
+      });
+    }
     const [row] = await db
       .update(goals)
       .set({ initialCents: sql`${goals.initialCents} + ${input.amountCents}` })
@@ -454,6 +486,8 @@ export async function contributeToGoal(
       kind: "saved",
       savedCents: row.initialCents,
       achieved: row.initialCents >= goal.targetCents,
+      transactionId: null,
+      fromAccountName: null,
     };
   }
 
@@ -464,9 +498,7 @@ export async function contributeToGoal(
     throw new DomainError("Escolha uma conta diferente da conta da meta.");
   }
   const from = await requireAccount(db, ctx.userId, input.fromAccountId);
-  if (from.type === "credit_card") {
-    throw new DomainError("O aporte sai de uma conta, não de um cartão.");
-  }
+  assertSource(from.type);
   const occurredOn = input.occurredOn ?? ctx.todayIso;
   // createTransfer opens its own transaction and checks both accounts again.
   const { transferId } = await createTransfer(ctx, {
@@ -489,16 +521,156 @@ export async function contributeToGoal(
 }
 
 /**
+ * A contribution to a goal without a linked account that leaves one of the
+ * person's accounts: one paid `adjustment` entry (`-amount`, the goal's id,
+ * no category) and the amount added to the saved value, in one transaction
+ * with the goal locked. Resubmitting the same `requestId` adds nothing.
+ */
+async function contributeFromAccount(
+  ctx: UserContext,
+  goalId: string,
+  input: ContributionInput & { fromAccountId: string },
+): Promise<ContributionResult> {
+  const occurredOn = input.occurredOn ?? ctx.todayIso;
+  if (occurredOn > ctx.todayIso) {
+    throw new DomainError(
+      "Numa meta sem conta vinculada, o aporte não fica agendado. Escolha hoje ou uma data passada.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    const [goal] = await tx
+      .select({
+        id: goals.id,
+        name: goals.name,
+        targetCents: goals.targetCents,
+        initialCents: goals.initialCents,
+      })
+      .from(goals)
+      .where(
+        and(
+          eq(goals.id, goalId),
+          eq(goals.userId, ctx.userId),
+          isNull(goals.archivedAt),
+        ),
+      )
+      .for("update");
+    if (!goal) throw notFound("Meta");
+
+    if (input.requestId) {
+      const [existing] = await tx
+        .select({
+          id: transactions.id,
+          goalId: transactions.goalId,
+          kind: transactions.kind,
+          accountId: transactions.accountId,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.id, input.requestId),
+            eq(transactions.userId, ctx.userId),
+          ),
+        )
+        .limit(1);
+      if (existing) {
+        if (existing.goalId !== goal.id || existing.kind !== "adjustment") {
+          throw new DomainError("Este lançamento já existe.");
+        }
+        const [account] = await tx
+          .select({ name: finAccounts.name })
+          .from(finAccounts)
+          .where(
+            and(
+              eq(finAccounts.id, existing.accountId),
+              eq(finAccounts.userId, ctx.userId),
+            ),
+          )
+          .limit(1);
+        return {
+          kind: "saved",
+          savedCents: goal.initialCents,
+          achieved: goal.initialCents >= goal.targetCents,
+          transactionId: existing.id,
+          fromAccountName: account?.name ?? null,
+        };
+      }
+    }
+
+    const from = await requireAccount(tx, ctx.userId, input.fromAccountId);
+    assertSource(from.type);
+    const id = input.requestId ?? uuidv7();
+    await tx.insert(transactions).values({
+      id,
+      userId: ctx.userId,
+      accountId: from.id,
+      kind: "adjustment",
+      status: "paid",
+      paidAt: new Date(),
+      amountCents: -input.amountCents,
+      description: `Aporte · ${goal.name}`,
+      occurredOn,
+      goalId: goal.id,
+    });
+    const [row] = await tx
+      .update(goals)
+      .set({ initialCents: sql`${goals.initialCents} + ${input.amountCents}` })
+      .where(and(eq(goals.id, goal.id), eq(goals.userId, ctx.userId)))
+      .returning({ initialCents: goals.initialCents });
+    if (!row) throw notFound("Meta");
+    return {
+      kind: "saved",
+      savedCents: row.initialCents,
+      achieved: row.initialCents >= goal.targetCents,
+      transactionId: id,
+      fromAccountName: from.name,
+    };
+  });
+}
+
+/**
  * "Desfazer" of a contribution to a goal without a linked account: takes the
- * amount back out of the saved value, never below zero. (A linked
- * contribution is undone by discarding its transfer.)
+ * amount back out of the saved value, never below zero. With `transactionId`
+ * (the money left an account) the entry is deleted and the amount taken out
+ * is the entry's own, not the client's; an entry already deleted (in the
+ * statement) leaves the goal as it is. (A linked contribution is undone by
+ * discarding its transfer.)
  */
 export async function undoGoalContribution(
   ctx: UserContext,
   goalId: string,
   amountCents: number,
+  transactionId?: string,
 ): Promise<{ savedCents: number }> {
   assertContribution(amountCents);
+  if (transactionId) {
+    return db.transaction(async (tx) => {
+      const deleted = await tx
+        .update(transactions)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(transactions.id, transactionId),
+            eq(transactions.userId, ctx.userId),
+            eq(transactions.goalId, goalId),
+            eq(transactions.kind, "adjustment"),
+            isNull(transactions.deletedAt),
+          ),
+        )
+        .returning({
+          goalId: transactions.goalId,
+          kind: transactions.kind,
+          amountCents: transactions.amountCents,
+        });
+      await revertGoalContributions(tx, ctx.userId, deleted);
+      const [row] = await tx
+        .select({ initialCents: goals.initialCents })
+        .from(goals)
+        .where(and(eq(goals.id, goalId), eq(goals.userId, ctx.userId)))
+        .limit(1);
+      if (!row) throw notFound("Meta");
+      return { savedCents: row.initialCents };
+    });
+  }
   const [row] = await db
     .update(goals)
     .set({
