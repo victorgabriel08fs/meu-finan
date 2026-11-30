@@ -8,6 +8,7 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lt,
   lte,
@@ -52,6 +53,11 @@ import { requireCategory } from "./categories";
 import { learnCategoryRule } from "./category-rules";
 import type { UserContext } from "./context";
 import { DomainError, notFound } from "./errors";
+import {
+  isGoalContribution,
+  reapplyGoalContributions,
+  revertGoalContributions,
+} from "./goal-ledger";
 import {
   recurrenceTagIds,
   replaceRecurrenceTags,
@@ -462,6 +468,8 @@ export type TransactionListItem = {
   notes: string | null;
   /** In name order, archived ones included. */
   tags: TagItem[];
+  /** A contribution to a goal without a linked account (an adjustment). */
+  goalId: string | null;
 };
 
 export type RecurrenceRule = {
@@ -546,6 +554,7 @@ export async function listTransactions(
       recurrenceByMonthDay: recurrences.byMonthDay,
       recurrenceEndOn: recurrences.endOn,
       notes: transactions.notes,
+      goalId: transactions.goalId,
     })
     .from(transactions)
     .innerJoin(finAccounts, eq(finAccounts.id, transactions.accountId))
@@ -614,6 +623,7 @@ export async function listTransactions(
           : null,
       notes: row.notes,
       tags: tagsById.get(row.id) ?? [],
+      goalId: row.goalId,
     })),
     hasMore: rows.length > limit,
   };
@@ -722,6 +732,13 @@ export async function pendingEntries(ctx: UserContext, until: string) {
     .orderBy(transactions.occurredOn);
 }
 
+/** A goal contribution left an account on its day: it is always paid. */
+function assertGoalContributionPaid(paid: boolean | undefined) {
+  if (paid === false) {
+    throw new DomainError("O aporte de uma meta fica sempre pago.");
+  }
+}
+
 async function requireOwnedTransaction(
   tx: Executor,
   ctx: UserContext,
@@ -782,6 +799,12 @@ export async function updateTransaction(
       return;
     }
     const occurredOn = patch.occurredOn ?? row.occurredOn;
+    if (isGoalContribution(row)) {
+      assertGoalContributionPaid(patch.paid);
+      if (occurredOn > ctx.todayIso) {
+        throw new DomainError("O aporte de uma meta não fica agendado.");
+      }
+    }
     const date = parse(occurredOn);
     const status =
       patch.paid === undefined ? row.status : patch.paid ? "paid" : "pending";
@@ -829,6 +852,16 @@ export async function updateTransaction(
       ctx.userId,
       patch.accountId ?? row.accountId,
     );
+    if (isGoalContribution(row)) {
+      if (account.type === "credit_card") {
+        throw new DomainError("O aporte sai de uma conta, não de um cartão.");
+      }
+      if (isBenefitType(account.type)) {
+        throw new DomainError(
+          "O aporte sai de uma conta, não de um benefício.",
+        );
+      }
+    }
     // A balance adjustment has no category (adjustBalance creates it without
     // one and the edit form does not offer the field); like its amount, it
     // stays. So a category from the patch is only written once requireCategory
@@ -1174,19 +1207,41 @@ export async function deleteTransaction(
           where,
         ),
       )
-      .returning({ id: transactions.id });
+      .returning({
+        id: transactions.id,
+        goalId: transactions.goalId,
+        kind: transactions.kind,
+        amountCents: transactions.amountCents,
+      });
+    await revertGoalContributions(tx, ctx.userId, deleted);
     return deleted.map((item) => item.id);
   });
 }
 
+/**
+ * "Desfazer" of a delete. Only entries still deleted come back, so a goal
+ * contribution is put back into its goal once.
+ */
 export async function restoreTransactions(ctx: UserContext, ids: string[]) {
   if (ids.length === 0) return;
-  await db
-    .update(transactions)
-    .set({ deletedAt: null })
-    .where(
-      and(eq(transactions.userId, ctx.userId), inArray(transactions.id, ids)),
-    );
+  await db.transaction(async (tx) => {
+    const restored = await tx
+      .update(transactions)
+      .set({ deletedAt: null })
+      .where(
+        and(
+          eq(transactions.userId, ctx.userId),
+          inArray(transactions.id, ids),
+          isNotNull(transactions.deletedAt),
+        ),
+      )
+      .returning({
+        goalId: transactions.goalId,
+        kind: transactions.kind,
+        amountCents: transactions.amountCents,
+      });
+    await reapplyGoalContributions(tx, ctx.userId, restored);
+  });
 }
 
 export async function setTransactionPaid(
@@ -1196,6 +1251,7 @@ export async function setTransactionPaid(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const row = await requireOwnedTransaction(tx, ctx, id);
+    if (isGoalContribution(row)) assertGoalContributionPaid(paid);
     const where = row.transferId
       ? eq(transactions.transferId, row.transferId)
       : eq(transactions.id, row.id);
@@ -1277,7 +1333,11 @@ export async function discardCreated(
       .returning({
         id: transactions.id,
         recurrenceId: transactions.recurrenceId,
+        goalId: transactions.goalId,
+        kind: transactions.kind,
+        amountCents: transactions.amountCents,
       });
+    await revertGoalContributions(tx, ctx.userId, deleted);
     const recurrenceIds = [
       ...new Set(
         deleted.map((row) => row.recurrenceId).filter((id) => id !== null),
