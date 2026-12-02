@@ -29,6 +29,7 @@ describe("useFlag", () => {
       lancamento_por_texto: false,
       financas_compartilhadas: false,
       entrar_com_google: false,
+      assistente_pessoal: false,
     };
     expect(
       renderToStaticMarkup(
@@ -49,6 +50,7 @@ describe("useFlag", () => {
       lancamento_por_texto: false,
       financas_compartilhadas: false,
       entrar_com_google: false,
+      assistente_pessoal: false,
     });
     const html = await prerenderToString(
       <FlagsProvider flags={flags}>

@@ -106,6 +106,15 @@ export const FLAGS = {
     owner: "Segurança",
     since: "2026-11-18",
   },
+  assistente_pessoal: {
+    label: "Assistente pessoal",
+    grammar: { gender: "masculine", plural: false },
+    description:
+      "A área Assistente, com o humor do dia e como ele se relaciona com os gastos, em acesso antecipado. Quando desligado, a área some da barra lateral, de Ajustes e do Início, as páginas respondem 404 e o servidor recusa as ações; os registros ficam guardados.",
+    defaultValue: false,
+    owner: "Assistente",
+    since: "2026-12-02",
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAGS;
