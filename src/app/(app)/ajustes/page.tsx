@@ -13,6 +13,7 @@ import {
   Shapes,
   ShieldCheck,
   Sparkles,
+  Sprout,
   SunMoon,
   Tag,
   ToggleRight,
@@ -213,6 +214,20 @@ async function Settings() {
         </InsetList>
       </section>
 
+      {flags.assistente_pessoal ? (
+        <section aria-labelledby="ajustes-assistente">
+          <SectionHeader id="ajustes-assistente" title="Assistente" />
+          <InsetList aria-labelledby="ajustes-assistente">
+            <InsetListItem
+              icon={<Sprout />}
+              label="Assistente"
+              description="Humor e como ele mexe nos gastos"
+              href="/assistente"
+            />
+          </InsetList>
+        </section>
+      ) : null}
+
       {flags.notificacoes_push ? (
         <section aria-labelledby="ajustes-notificacoes">
           <SectionHeader id="ajustes-notificacoes" title="Notificações" />
@@ -357,8 +372,8 @@ async function Settings() {
 /**
  * One block per section, in page order, each with its section's height
  * (header 36px, rows of 52 or 64px, 1px hairlines between rows).
- * Administração and Notificações (off by default, behind its flag) are left
- * out: the role and flags are unknown here, and they stream in below the fold.
+ * Administração, Assistente and Notificações (off by default, behind their
+ * flags) are left out: the role and flags are unknown here, and they stream in below the fold.
  */
 function SettingsSkeleton() {
   return (

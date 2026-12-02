@@ -148,6 +148,13 @@
       "when": 1795042024467,
       "tag": "0020_conta_provedor_unico",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796249044634,
+      "tag": "0021_assistente_humor",
+      "breakpoints": true
     }
   ]
 }

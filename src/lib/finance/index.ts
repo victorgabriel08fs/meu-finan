@@ -25,5 +25,6 @@ export * from "./solve";
 export * from "./spendable";
 export * from "./spendable-by-account";
 export * from "./spendable-by-day";
+export * from "./spending-by-mood";
 export * from "./split";
 export * from "./tax";

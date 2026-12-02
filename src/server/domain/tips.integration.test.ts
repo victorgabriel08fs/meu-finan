@@ -46,6 +46,7 @@ const VIEWER: TipViewer = {
     lancamento_por_texto: false,
     financas_compartilhadas: false,
     entrar_com_google: false,
+    assistente_pessoal: false,
   },
 };
 
@@ -79,6 +80,7 @@ describe("tips per user", () => {
         lancamento_por_texto: false,
         financas_compartilhadas: false,
         entrar_com_google: false,
+        assistente_pessoal: false,
       },
     });
     expect(admin.context.role).toBe("admin");

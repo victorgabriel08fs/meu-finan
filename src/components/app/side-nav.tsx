@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   ADMIN_NAV,
+  ASSISTANT_NAV,
   isNavActive,
   type NavItem,
   PRIMARY_NAV,
@@ -46,6 +47,12 @@ type SideNavProps = {
    * main areas.
    */
   sharedItem?: ReactNode;
+  /**
+   * "Assistente", decided on the server (assistente_pessoal): an
+   * <AssistantSideNavLink> inside its own <Suspense>, or nothing. Right after
+   * Compartilhado.
+   */
+  assistantItem?: ReactNode;
 };
 
 /**
@@ -59,6 +66,7 @@ export function SideNav({
   extraItem,
   noticesItem,
   sharedItem,
+  assistantItem,
 }: SideNavProps) {
   return (
     <SideNavView
@@ -67,6 +75,7 @@ export function SideNav({
       extraItem={extraItem}
       noticesItem={noticesItem}
       sharedItem={sharedItem}
+      assistantItem={assistantItem}
     />
   );
 }
@@ -84,12 +93,18 @@ export function SharedSideNavLink() {
   return <SideNavLink item={SHARED_NAV} pathname={usePathname()} />;
 }
 
+/** "Assistente" for the sidebar's assistant slot (see AdminSideNavLink). */
+export function AssistantSideNavLink() {
+  return <SideNavLink item={ASSISTANT_NAV} pathname={usePathname()} />;
+}
+
 export function SideNavView({
   pathname,
   addButton,
   extraItem,
   noticesItem,
   sharedItem,
+  assistantItem,
 }: SideNavProps & { pathname: string | null }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-62 shrink-0 flex-col border-r border-border bg-surface px-3 pt-6 pb-4 lg:flex">
@@ -107,6 +122,7 @@ export function SideNavView({
             <SideNavLink key={item.href} item={item} pathname={pathname} />
           ))}
           {sharedItem}
+          {assistantItem}
         </ul>
         {/* Apart from Ajustes: when Administração arrives (it is decided on the
             server), nothing below it moves (§4.5). */}

@@ -862,6 +862,10 @@ describe("deleting an account", () => {
     });
     // "Não mostrar mais dicas" (the '*' row of user_tips).
     await m.db.insert(s.userTips).values({ userId: rui, tipId: "*" });
+    // A mood of the Assistente (sensitive: must go with the account).
+    await m.db
+      .insert(s.moodEntries)
+      .values({ userId: rui, day: "2026-10-01", level: 2, note: "cansado" });
     await m.db.insert(s.passkey).values({
       id: "passkey-rui",
       publicKey: "chave",

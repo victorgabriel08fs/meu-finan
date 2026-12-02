@@ -1,0 +1,21 @@
+import { getSession } from "@/server/dal";
+import { getUserContext } from "@/server/domain/context";
+import { getMoodEntry } from "@/server/domain/mood";
+import { isFlagEnabled } from "@/server/flags";
+import { MoodCheckInCard } from "./mood-check-in-card";
+
+/**
+ * "Como você está hoje?" on the Início (doc 02 §6.21), only with
+ * assistente_pessoal. With today recorded the card renders nothing, but stays
+ * mounted, so after a save it can say thanks and fold away instead of
+ * vanishing with the refresh. Reads the session: render inside <Suspense>.
+ */
+export async function MoodCheckIn() {
+  const session = await getSession();
+  if (!session) return null;
+  const userId = session.user.id;
+  if (!(await isFlagEnabled("assistente_pessoal", userId))) return null;
+  const ctx = await getUserContext(userId);
+  const today = await getMoodEntry(ctx, ctx.todayIso);
+  return <MoodCheckInCard day={ctx.todayIso} pending={today === null} />;
+}

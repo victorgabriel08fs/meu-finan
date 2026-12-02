@@ -3,6 +3,7 @@ import { AdminNavItem } from "@/components/admin/admin-nav-item";
 import { BottomNav, BottomNavView } from "@/components/app/bottom-nav";
 import { SideNav, SideNavView } from "@/components/app/side-nav";
 import { ThemeAccount } from "@/components/app/theme-account";
+import { AssistantNavItem } from "@/components/assistant/assistant-nav-item";
 import { FlagsProvider } from "@/components/flags/flags-provider";
 import { NotificationsLoader } from "@/components/notifications/notifications-loader";
 import { NotificationsNavItem } from "@/components/notifications/notifications-nav-item";
@@ -61,6 +62,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     </Suspense>
   );
 
+  // "Assistente" in the sidebar (assistente_pessoal): decided on the server,
+  // in its own boundary.
+  const assistantItem = (
+    <Suspense fallback={null}>
+      <AssistantNavItem />
+    </Suspense>
+  );
+
   return (
     <FlagsProvider flags={getViewerFlags()}>
       <div className="min-h-dvh lg:flex">
@@ -78,6 +87,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               extraItem={adminItem}
               noticesItem={noticesItem}
               sharedItem={sharedItem}
+              assistantItem={assistantItem}
             />
           }
         >
@@ -86,6 +96,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             extraItem={adminItem}
             noticesItem={noticesItem}
             sharedItem={sharedItem}
+            assistantItem={assistantItem}
           />
         </Suspense>
         <main

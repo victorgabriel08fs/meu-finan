@@ -635,16 +635,9 @@ const pendingCounted =
     Number,
   );
 
-/**
- * Spending per day of the financial month (doc 02 §6.12, Calendário): every
- * day of the period, card purchases on their purchase date, transfers and
- * adjustments left out.
- */
-export async function dailySpending(
-  ctx: UserContext,
-  range: PeriodRange,
-): Promise<DaySpending[]> {
-  const rows = await db
+/** Expenses grouped by day from `start` to `end` (inclusive), paid and pending apart. */
+function expensesByDay(ctx: UserContext, start: string, end: string) {
+  return db
     .select({
       day: transactions.occurredOn,
       paid: paidSpent,
@@ -658,10 +651,39 @@ export async function dailySpending(
         eq(transactions.userId, ctx.userId),
         isNull(transactions.deletedAt),
         eq(transactions.kind, "expense"),
-        between(transactions.occurredOn, range.start, range.end),
+        between(transactions.occurredOn, start, end),
       ),
     )
     .groupBy(transactions.occurredOn);
+}
+
+/**
+ * Paid expenses per day from `start` to `end` (inclusive), as `dailySpending`
+ * counts them (magnitude, never below 0). Days without any are left out.
+ */
+export async function paidExpensesByDay(
+  ctx: UserContext,
+  start: string,
+  end: string,
+): Promise<Map<string, number>> {
+  const rows = await expensesByDay(ctx, start, end);
+  return new Map(
+    rows
+      .map((row): [string, number] => [row.day, Math.max(0, row.paid)])
+      .filter(([, cents]) => cents > 0),
+  );
+}
+
+/**
+ * Spending per day of the financial month (doc 02 §6.12, Calendário): every
+ * day of the period, card purchases on their purchase date, transfers and
+ * adjustments left out.
+ */
+export async function dailySpending(
+  ctx: UserContext,
+  range: PeriodRange,
+): Promise<DaySpending[]> {
+  const rows = await expensesByDay(ctx, range.start, range.end);
   const byDay = new Map(rows.map((row) => [row.day, row]));
   return Array.from({ length: periodDays(range.period) }, (_, offset) => {
     const date = iso(addDays(range.period.start, offset));

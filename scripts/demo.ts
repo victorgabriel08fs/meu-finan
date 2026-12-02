@@ -51,6 +51,7 @@ import {
   finAccounts,
   goals,
   marketRates,
+  moodEntries,
   notifications,
   session,
   shareMembers,
@@ -693,6 +694,7 @@ async function main(): Promise<void> {
   const origin = new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000")
     .origin;
   const inviteUrl = await seedPeople({ id: userId, name: "Ana" }, origin);
+  await seedMood(ctx);
 
   // Tips -----------------------------------------------------------------------
   // Off for every account (Ana, Bruno, Dani and the pending invite) with --sem-dicas.
@@ -875,6 +877,31 @@ async function seedNotifications(
 }
 
 /**
+ * Assistente (flag assistente_pessoal, on for Ana only): about 24 moods of
+ * hers over the last 40 days, a few with a note, so "Seus gastos e o humor"
+ * has a verdict. Today stays empty, so the Início shows the check-in.
+ */
+async function seedMood(ctx: Awaited<ReturnType<typeof getUserContext>>) {
+  const levels = [
+    4, 2, 5, 3, 1, 4, 2, 4, 5, 3, 2, 4, 1, 5, 4, 3, 2, 4, 5, 2, 4, 3, 1, 4,
+  ];
+  const notes = new Map([
+    [2, "Reunião difícil no trabalho"],
+    [9, "Caminhada no parque"],
+    [17, "Dormi mal"],
+  ]);
+  await db.insert(moodEntries).values(
+    levels.map((level, k) => ({
+      userId: ctx.userId,
+      // Days 1, 2, 3, 5, 6, 7, 9… before today: 3 of every 4 days.
+      day: iso(addDays(ctx.today, -(k + 1 + Math.floor(k / 3)))),
+      level,
+      note: notes.get(k) ?? null,
+    })),
+  );
+}
+
+/**
  * Administração (doc 01 §11.9): besides Ana, the administrator, a regular
  * account with a little data of its own (Bruno, who accepted his invite a
  * while ago) and a pending invite (Carla), plus the activity that led there.
@@ -1024,6 +1051,14 @@ async function seedPeople(
     {
       userId: brunoId,
       key: "central_notificacoes",
+      enabled: true,
+      updatedBy: admin.id,
+      updatedAt: ago(0),
+    },
+    // Assistente, early access for Ana only (not Bruno).
+    {
+      userId: admin.id,
+      key: "assistente_pessoal",
       enabled: true,
       updatedBy: admin.id,
       updatedAt: ago(0),

@@ -275,6 +275,24 @@ describe("exporting all of one's data", () => {
     for (const table of exported) expect(left.has(table), table).toBe(false);
   });
 
+  it("leaves the mood out of the export, notes included", async () => {
+    const { moodEntries } = m.schema;
+    await m.db.insert(moodEntries).values({
+      userId: ANA.id,
+      day: "2026-10-01",
+      level: 4,
+      note: "Nota secreta de humor da Ana",
+    });
+    try {
+      const data = await exportOf(ANA.id);
+      const text = JSON.stringify(data);
+      expect(text).not.toContain("Nota secreta de humor da Ana");
+      expect(text).not.toContain("mood");
+    } finally {
+      await m.db.delete(moodEntries).where(eq(moodEntries.userId, ANA.id));
+    }
+  });
+
   it("holds only the person's rows and, of a group, names and their part", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);

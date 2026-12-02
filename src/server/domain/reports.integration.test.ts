@@ -420,6 +420,16 @@ describe("dailySpending (Calendário)", () => {
     expect(days.reduce((sum, day) => sum + day.paidCents, 0)).toBe(8_740);
   });
 
+  it("paidExpensesByDay matches the paid side of dailySpending", async () => {
+    const range = d.context.resolvePeriod(ctx, "2026-10");
+    const days = await d.reports.dailySpending(ctx, range);
+    const paid = await d.reports.paidExpensesByDay(ctx, range.start, range.end);
+    for (const day of days) {
+      expect(paid.get(day.date) ?? 0).toBe(day.paidCents);
+    }
+    expect([...paid.values()].every((cents) => cents > 0)).toBe(true);
+  });
+
   it("lists one day's expenses for the day sheet", async () => {
     const { items } = await d.transactions.listTransactions(ctx, {
       start: "2026-10-14",
