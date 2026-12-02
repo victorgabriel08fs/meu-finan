@@ -133,12 +133,21 @@ function isReminderPayload(
   return isReminderEvent(payload.type);
 }
 
+/**
+ * Where the Início's summary notices point: the Saldo block. The bell sits on
+ * the Início, so a plain "/inicio" would leave the person where they are; the
+ * sheet scrolls to and outlines the block instead (rows stored before keep
+ * "/inicio" and are pointed here too).
+ */
+export const HOME_SUMMARY_HREF = "/inicio#bloco-balance";
+
 /** The notices of the daily job: they store the texts as they were sent. */
 function reminderKind(
   icon: NoticeIconName,
   tone: NoticeTone,
   pushTag: string,
   actionLabel: string,
+  href: (url: string) => string = (url) => url,
 ): NoticeKind {
   return {
     icon,
@@ -152,7 +161,7 @@ function reminderKind(
         title: payload.title,
         body:
           discreet && payloadHasAmounts(payload) ? DISCREET_BODY : payload.body,
-        href: payload.url,
+        href: href(payload.url),
         actions: [{ id: "open", label: actionLabel }],
       };
     },
@@ -190,6 +199,9 @@ function shareKind(
   };
 }
 
+const toHomeSummary = (url: string) =>
+  url === "/inicio" ? HOME_SUMMARY_HREF : url;
+
 const SEE_GROUP: NoticeAction = { id: "open", label: "Ver grupo" };
 const toSharing = () => "/compartilhado";
 const toBox = (payload: SharePayload) =>
@@ -200,7 +212,13 @@ const SEE_BOX: NoticeAction = { id: "open", label: "Ver caixinha" };
 
 /** Kinds by `notifications.type`; a type without an entry is never listed. */
 export const NOTICE_KINDS: Partial<Record<NotificationType, NoticeKind>> = {
-  daily_summary: reminderKind("sun", "primary", "resumo-dia", "Ver resumo"),
+  daily_summary: reminderKind(
+    "sun",
+    "primary",
+    "resumo-dia",
+    "Ver resumo",
+    toHomeSummary,
+  ),
   bills_due: reminderKind("receipt", "cat-2", "contas", "Ver contas"),
   non_business_due: reminderKind(
     "calendar-clock",
@@ -208,7 +226,13 @@ export const NOTICE_KINDS: Partial<Record<NotificationType, NoticeKind>> = {
     "dia-nao-util",
     "Ver contas",
   ),
-  income_countdown: reminderKind("banknote", "cat-3", "receita", "Ver resumo"),
+  income_countdown: reminderKind(
+    "banknote",
+    "cat-3",
+    "receita",
+    "Ver resumo",
+    toHomeSummary,
+  ),
   weekly_summary: reminderKind(
     "calendar-days",
     "cat-1",

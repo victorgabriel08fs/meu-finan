@@ -175,9 +175,12 @@ function HomeBlockSlot({
       data-home-block={id}
       className={cn(
         "min-w-0 not-has-[>:not(template)]:hidden",
+        // A notice that points here outlines the block for a moment.
+        "rounded-card outline-2 outline-offset-4 outline-transparent data-highlight:outline-primary motion-safe:transition-[outline-color] motion-safe:duration-300",
         tight && "-mt-4",
         className,
       )}
+      id={`bloco-${id}`}
     >
       {children}
     </div>

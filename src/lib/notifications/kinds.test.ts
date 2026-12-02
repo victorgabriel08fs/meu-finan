@@ -3,6 +3,7 @@ import { defaultFlags } from "@/lib/flags/registry";
 import type { NotificationPayload } from "@/server/db/schema/types";
 import {
   DISCREET_BODY,
+  HOME_SUMMARY_HREF,
   payloadHasAmounts,
   pushTagOf,
   renderNotice,
@@ -37,6 +38,31 @@ describe("renderNotice", () => {
     const { amounts: _amounts, ...old } = bills;
     expect(payloadHasAmounts(old)).toBe(true);
     expect(renderNotice(old, { discreet: true })?.body).toBe(DISCREET_BODY);
+  });
+
+  it("points the Início's summaries at the Saldo block, old rows too", () => {
+    const daily = {
+      type: "daily_summary",
+      date: "2026-12-02",
+      title: "Resumo do dia",
+      body: "Nada vence hoje.",
+      url: "/inicio",
+      amounts: false,
+    } as const;
+    expect(renderNotice(daily, { discreet: false })).toMatchObject({
+      href: HOME_SUMMARY_HREF,
+      actions: [{ id: "open", label: "Ver resumo" }],
+    });
+    expect(
+      renderNotice(
+        { ...daily, type: "income_countdown", title: "Salário em 3 dias" },
+        { discreet: false },
+      )?.href,
+    ).toBe(HOME_SUMMARY_HREF);
+    // Another address stored by the job is kept.
+    expect(
+      renderNotice({ ...daily, url: "/extrato" }, { discreet: false })?.href,
+    ).toBe("/extrato");
   });
 
   it("has no kind for a type nobody writes", () => {

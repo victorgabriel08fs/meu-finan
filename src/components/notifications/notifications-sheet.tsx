@@ -33,6 +33,7 @@ import { setPaidAction } from "@/server/actions/transactions";
 import { useNotificationsStore } from "@/stores/notifications";
 import { usePrivacyStore } from "@/stores/privacy";
 import { useQuickAddStore } from "@/stores/quick-add";
+import { goToNotice } from "./go-to-notice";
 import { NoticeIcon } from "./notice-icon";
 
 /** Dragged this far to the left (or flicked), a notice is dismissed. */
@@ -84,7 +85,7 @@ export function NotificationsSheet({ timeZone }: { timeZone: string }) {
     if (pendingHref === null) return;
     const href = pendingHref;
     pendingHref = null;
-    afterSheetsClose(() => router.push(href));
+    afterSheetsClose(() => goToNotice(href, (to) => router.push(to)));
   }, [open, router]);
 
   return (

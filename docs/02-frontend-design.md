@@ -1566,7 +1566,7 @@ Textos de vazio:
 
 **No app** (flag `alerta_dia_nao_util`; datas "seg, 16 nov" na linha e por extenso, "segunda, 16 de novembro", no detalhe e para leitor de tela): "Dia não útil · passa para seg, 16 nov" · "Prazo até hoje" · "Prazo até amanhã" · "Prazo até seg, 16 nov". Sempre "costuma", nunca "sem multa".
 
-O toque abre: Resumo do dia e Próxima receita, o Início; Contas a vencer e Vencimento em dia não útil, o Extrato com os pendentes do mês (ou o cartão, quando são só faturas dele); Gasto fora do padrão, o Extrato com as despesas da categoria (ou Relatórios › Categorias, quando são várias); Resumo semanal, o Calendário do mês da semana; Resumo mensal, a Retrospectiva do mês que fechou (o fim dela leva ao Fechamento).
+O toque abre: Resumo do dia e Próxima receita, o Início, no bloco Saldo (`/inicio#bloco-balance`; na folha aberta do próprio Início, a página rola até o bloco e o contorna em `--primary` por 1,6 s, ou volta ao topo sem o bloco: empurrar a mesma página não faria nada, 02/12/2026); Contas a vencer e Vencimento em dia não útil, o Extrato com os pendentes do mês (ou o cartão, quando são só faturas dele); Gasto fora do padrão, o Extrato com as despesas da categoria (ou Relatórios › Categorias, quando são várias); Resumo semanal, o Calendário do mês da semana; Resumo mensal, a Retrospectiva do mês que fechou (o fim dela leva ao Fechamento).
 
 ### 10.4 Glossário (usar sempre estes termos)
 
