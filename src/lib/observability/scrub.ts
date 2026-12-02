@@ -40,7 +40,7 @@ export const REMOVED = "[removido]";
 
 /** Keys whose value is never kept, at any depth. */
 export const SENSITIVE_KEY =
-  /e-?mail|password|senha|token|secret|cookie|authorization|description|descri|notes?|observa|amount|valor|cents|balance|saldo|body/i;
+  /e-?mail|password|senha|token|secret|cookie|authorization|description|descri|notes?|observa|amount|valor|cents|balance|saldo|body|mood|humor|level|nivel/i;
 
 const MAX_DEPTH = 8;
 const ALLOWED_CONTEXTS = new Set([
@@ -122,7 +122,14 @@ export function scrubBreadcrumb<B extends ScrubbableBreadcrumb>(
     return null;
   }
   const out: ScrubbableBreadcrumb = { ...breadcrumb };
-  if (typeof out.message === "string") out.message = scrubText(out.message);
+  if (typeof out.message === "string") {
+    out.message = scrubText(out.message);
+    // A click's selector carries attribute values (aria-label, title, name):
+    // keep the attribute names only (a mood label must not leave).
+    if (out.category?.startsWith("ui.")) {
+      out.message = out.message.replace(/\[([\w-]+)=(["'])[^"']*\2\]/g, "[$1]");
+    }
+  }
   if (out.data) {
     const data: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(out.data)) {

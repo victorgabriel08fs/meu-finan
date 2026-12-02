@@ -1,6 +1,6 @@
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
+import { AppAnalytics } from "@/components/app/analytics";
 import { Providers } from "@/components/providers";
 import { SPLASH_SIZES, splashMedia, splashPath } from "@/lib/brand/splash";
 import {
@@ -87,7 +87,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <Providers>{children}</Providers>
         {/* Only Vercel serves /_vercel/insights: a local `next start` would 404. */}
-        {process.env.VERCEL === "1" && <Analytics />}
+        {process.env.VERCEL === "1" && <AppAnalytics />}
       </body>
     </html>
   );

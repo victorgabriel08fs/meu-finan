@@ -173,4 +173,26 @@ describe("scrubBreadcrumb", () => {
     });
     expect(out?.data).toEqual({ from: "/a", to: "/b" });
   });
+
+  it("keeps only attribute names in a click's selector", () => {
+    const out = scrubBreadcrumb({
+      category: "ui.click",
+      message: `div > button[aria-label="Mal"][title='Muito mal'].mood`,
+    });
+    expect(out?.message).toBe("div > button[aria-label][title].mood");
+  });
+});
+
+describe("sensitive keys", () => {
+  it("removes mood and level values from tags", () => {
+    const out = scrubEvent({
+      tags: { mood: "2", level: 1, humor: "x", route: "/a" },
+    });
+    expect(out.tags).toEqual({
+      mood: "[removido]",
+      level: "[removido]",
+      humor: "[removido]",
+      route: "/a",
+    });
+  });
 });
