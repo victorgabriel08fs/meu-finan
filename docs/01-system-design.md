@@ -702,6 +702,16 @@ create table user_tips (               -- dicas e novidades vistas (doc 02 §6.1
   primary key (user_id, tip_id)
 );
 
+create table mood_entries (            -- humor do dia (um por pessoa e dia); fora do export por ora
+  user_id    text not null references "user"(id) on delete cascade,
+  day        date not null,            -- dia local (America/Sao_Paulo)
+  level      smallint not null check (level between 1 and 5),
+  note       text check (note is null or char_length(note) between 1 and 140),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+
 create table job_runs (
   id          uuid primary key,
   job         text not null,
