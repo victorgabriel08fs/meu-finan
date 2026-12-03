@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { GOOGLE_FLAG, socialSignInErrorMessage } from "@/lib/auth/social";
+import { unlockPath } from "@/lib/security/idle-lock";
 import { enabledSocialProviders } from "@/server/auth-social";
-import { getSession } from "@/server/dal";
+import { getSessionState } from "@/server/dal";
 import { isFlagEnabledForEveryone } from "@/server/flags";
 import { safeRedirectPath } from "@/server/security/guards";
 import { LoginForm } from "./login-form";
@@ -19,7 +20,11 @@ export default async function LoginPage({
   const target = safeRedirectPath(
     typeof params.voltar === "string" ? params.voltar : null,
   );
-  if (await getSession()) redirect(target);
+  // Signed in goes on; a locked session unlocks (changing accounts takes
+  // "Não é você? Sair" there).
+  const state = await getSessionState();
+  if (state.status === "active") redirect(target);
+  if (state.status === "locked") redirect(unlockPath(target));
 
   const notice =
     params.recuperado === "1"

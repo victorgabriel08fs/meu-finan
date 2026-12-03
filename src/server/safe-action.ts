@@ -1,6 +1,9 @@
 // Server Action clients (next-safe-action). Every action that reads or writes
 // a user's data uses `authAction`, which checks the session on the server;
 // the actions of Administração use `adminAction`, which also checks the role.
+// A session locked by the idle lock (doc 01 §11.3) is refused by all of them
+// with SESSION_LOCKED_MESSAGE, before the input is parsed and without a
+// redirect, so the screen keeps what was typed.
 import "server-only";
 import { createSafeActionClient } from "next-safe-action";
 import type { FlagKey } from "@/lib/flags/registry";
@@ -37,7 +40,7 @@ export const actionClient = createSafeActionClient({
 });
 
 export const authAction = actionClient.use(async ({ next }) => {
-  const user = await requireUser();
+  const user = await requireUser({ locked: "refuse" });
   return next({ ctx: { user } });
 });
 
@@ -46,7 +49,7 @@ export const authAction = actionClient.use(async ({ next }) => {
  * the accepted version, which `authAction` requires.
  */
 export const signedInAction = actionClient.use(async ({ next }) => {
-  const user = await requireSignedIn();
+  const user = await requireSignedIn({ locked: "refuse" });
   return next({ ctx: { user } });
 });
 

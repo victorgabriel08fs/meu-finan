@@ -5,9 +5,8 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { cache } from "react";
-import { defaultFlags, type FlagKey, type Flags } from "@/lib/flags/registry";
+import type { FlagKey, Flags } from "@/lib/flags/registry";
 import { resolveFlags } from "@/lib/flags/resolve";
-import { getSession } from "@/server/dal";
 import { db, type Executor } from "@/server/db/client";
 import { featureFlagOverrides, featureFlags } from "@/server/db/schema";
 
@@ -87,14 +86,4 @@ export async function isFlagEnabledForEveryone(
     .from(featureFlags)
     .where(eq(featureFlags.key, key));
   return resolveFlags(globals, [])[key];
-}
-
-/**
- * The signed-in person's flags for FlagsProvider (the app shell creates the
- * promise without awaiting it; Client Components read it inside <Suspense>).
- * Signed out: the registry defaults.
- */
-export async function getViewerFlags(): Promise<Flags> {
-  const session = await getSession();
-  return session ? getFlags(session.user.id) : defaultFlags();
 }

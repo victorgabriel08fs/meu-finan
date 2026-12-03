@@ -6,8 +6,12 @@ import {
   renderNotice,
   visibleNotificationTypes,
 } from "@/lib/notifications/kinds";
+import {
+  SESSION_LOCKED,
+  SESSION_LOCKED_ROUTE_MESSAGE,
+} from "@/lib/security/idle-lock";
 import { isSharePayload } from "@/lib/sharing/messages";
-import { getSession } from "@/server/dal";
+import { getSessionState } from "@/server/dal";
 import {
   countUnreadNotifications,
   listNotifications,
@@ -39,12 +43,18 @@ function singleBillId(itemKeys: readonly string[] | undefined): string | null {
  * \`next\` of the previous page), \`?limite=0\` answers only the unread count.
  * The session is checked here (the proxy only redirects optimistically), the
  * user always comes from it, and with central_notificacoes off the route
- * does not exist (404).
+ * does not exist (404). A session locked by the idle lock gets 401
+ * SESSION_LOCKED; a background read never counts as use.
  */
 export async function GET(request: NextRequest): Promise<Response> {
-  const session = await getSession();
-  if (!session) return failure(401, "UNAUTHORIZED", "Sessão expirada.");
-  const userId = session.user.id;
+  const state = await getSessionState();
+  if (state.status === "locked") {
+    return failure(401, SESSION_LOCKED, SESSION_LOCKED_ROUTE_MESSAGE);
+  }
+  if (state.status !== "active") {
+    return failure(401, "UNAUTHORIZED", "Sessão expirada.");
+  }
+  const userId = state.session.user.id;
   const flags = await getFlags(userId);
   if (!flags.central_notificacoes) {
     return failure(404, "NOT_FOUND", "Não encontrado.");

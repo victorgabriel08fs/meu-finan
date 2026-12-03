@@ -7,6 +7,7 @@
 // public and static, with or without a session.
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { REQUEST_PATH_HEADER } from "@/lib/security/idle-lock";
 
 /** Public pages that only exist while their token is configured (fail closed). */
 const TOKEN_GATED: Record<string, "SETUP_TOKEN" | "RECOVERY_TOKEN"> = {
@@ -33,6 +34,8 @@ export const MIN_TOKEN_LENGTH = 32;
  */
 const NOT_FOUND_PATH = "/nao-encontrada";
 
+const UNLOCK_PATH = "/desbloquear";
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -57,7 +60,16 @@ export function proxy(request: NextRequest) {
       : NextResponse.next();
   }
 
-  if (getSessionCookie(request)) return NextResponse.next();
+  if (getSessionCookie(request)) {
+    if (pathname.startsWith("/api/")) return NextResponse.next();
+    // The page's path for the way back from /desbloquear (idle lock).
+    const headers = new Headers(request.headers);
+    const params = new URLSearchParams(search);
+    params.delete("_rsc");
+    const query = params.toString();
+    headers.set(REQUEST_PATH_HEADER, `${pathname}${query ? `?${query}` : ""}`);
+    return NextResponse.next({ request: { headers } });
+  }
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json(
@@ -72,7 +84,12 @@ export function proxy(request: NextRequest) {
   const login = request.nextUrl.clone();
   login.pathname = "/entrar";
   login.search = "";
-  login.searchParams.set("voltar", `${pathname}${search}`);
+  // Signed out on the unlock screen: sign in and go where it would return.
+  const target =
+    pathname === UNLOCK_PATH
+      ? request.nextUrl.searchParams.get("voltar")
+      : `${pathname}${search}`;
+  if (target) login.searchParams.set("voltar", target);
   return NextResponse.redirect(login);
 }
 

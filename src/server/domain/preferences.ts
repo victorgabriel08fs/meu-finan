@@ -35,6 +35,7 @@ export const settingsRowOf = cache(async (userId: string) => {
       theme: userSettings.theme,
       homeLayout: userSettings.homeLayout,
       homeBlockSettings: userSettings.homeBlockSettings,
+      idleLockMinutes: userSettings.idleLockMinutes,
     })
     .from(userSettings)
     .where(eq(userSettings.userId, userId))

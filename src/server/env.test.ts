@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { MIN_TOKEN_LENGTH } from "@/proxy";
-import { authOrigins, MIN_SECRET_LENGTH, readServerEnvSafe } from "./env";
+import {
+  authOrigins,
+  MIN_SECRET_LENGTH,
+  readIdleLockCapSeconds,
+  readServerEnvSafe,
+} from "./env";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -60,6 +65,24 @@ describe("readServerEnvSafe", () => {
 
   it("matches the proxy's minimum token length", () => {
     expect(MIN_TOKEN_LENGTH).toBe(MIN_SECRET_LENGTH);
+  });
+});
+
+describe("IDLE_LOCK_SECONDS", () => {
+  it("accepts 10 to 3600 seconds and ignores anything else", () => {
+    vi.stubEnv("IDLE_LOCK_SECONDS", "");
+    expect(readIdleLockCapSeconds()).toBeNull();
+    vi.stubEnv("IDLE_LOCK_SECONDS", "20");
+    expect(readIdleLockCapSeconds()).toBe(20);
+    vi.stubEnv("IDLE_LOCK_SECONDS", "3600");
+    expect(readIdleLockCapSeconds()).toBe(3600);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const bad of ["9", "3601", "1.5", "abc", "-20"]) {
+      vi.stubEnv("IDLE_LOCK_SECONDS", bad);
+      expect(readIdleLockCapSeconds()).toBeNull();
+    }
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

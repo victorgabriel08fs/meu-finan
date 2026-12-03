@@ -62,6 +62,8 @@ describe("safeRedirectPath", () => {
     "/primeiro-acesso",
     "/recuperar/x",
     "/convite/abc.def",
+    "/desbloquear",
+    "/desbloquear?voltar=%2Fextrato",
     "/",
   ])("falls back for unsafe target %j", (input) => {
     expect(safeRedirectPath(input as string | null)).toBe("/inicio");

@@ -1,7 +1,11 @@
 import type { NextRequest } from "next/server";
 import { isoDate } from "@/lib/import/date";
 import { transactionsCsv } from "@/lib/import/export";
-import { getSession } from "@/server/dal";
+import {
+  SESSION_LOCKED,
+  SESSION_LOCKED_ROUTE_MESSAGE,
+} from "@/lib/security/idle-lock";
+import { getSessionState } from "@/server/dal";
 import { getUserContext } from "@/server/domain/context";
 import { listExportRows } from "@/server/domain/imports";
 import { limitUsage } from "@/server/security/limits";
@@ -28,11 +32,18 @@ function dateParam(value: string | null): string | null | undefined {
  * as a spreadsheet for the Brazilian Excel. Optional `?inicio=YYYY-MM-DD` and
  * `&fim=YYYY-MM-DD` (inclusive) narrow the period; without them, everything.
  * The session is checked here (the proxy only redirects optimistically) and
- * the user always comes from it, never from the query.
+ * the user always comes from it, never from the query. A session locked by
+ * the idle lock gets 401 SESSION_LOCKED.
  */
 export async function GET(request: NextRequest): Promise<Response> {
-  const session = await getSession();
-  if (!session) return failure(401, "UNAUTHORIZED", "Sessão expirada.");
+  const state = await getSessionState();
+  if (state.status === "locked") {
+    return failure(401, SESSION_LOCKED, SESSION_LOCKED_ROUTE_MESSAGE);
+  }
+  if (state.status !== "active") {
+    return failure(401, "UNAUTHORIZED", "Sessão expirada.");
+  }
+  const { session } = state;
 
   const params = request.nextUrl.searchParams;
   const start = dateParam(params.get("inicio"));

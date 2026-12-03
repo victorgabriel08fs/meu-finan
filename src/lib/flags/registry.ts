@@ -115,6 +115,15 @@ export const FLAGS = {
     owner: "Assistente",
     since: "2026-12-02",
   },
+  bloqueio_inatividade: {
+    label: "Bloqueio por inatividade",
+    grammar: { gender: "masculine", plural: false },
+    description:
+      "Pede passkey ou senha quando o app fica sem uso pelo tempo escolhido em Ajustes › Segurança (15 minutos por padrão). Quando desligado, a sessão segue aberta como antes, o servidor não bloqueia e a escolha do tempo some.",
+    defaultValue: false,
+    owner: "Segurança",
+    since: "2026-12-03",
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAGS;
