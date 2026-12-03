@@ -1,10 +1,12 @@
 import { type ReactNode, Suspense } from "react";
 import { ThemeAccount } from "@/components/app/theme-account";
+import { IdleLockLoader } from "@/components/lock/idle-lock-loader";
 
 /**
  * Onboarding (doc 02 §6.2): a centred column like the auth pages, without the
  * app's navigation. The page checks the session inside its own <Suspense>,
- * and ThemeAccount brings the account's theme to a new device.
+ * ThemeAccount brings the account's theme to a new device and IdleLockLoader
+ * the idle lock's layer.
  */
 export default function OnboardingLayout({
   children,
@@ -18,6 +20,9 @@ export default function OnboardingLayout({
       </div>
       <Suspense fallback={null}>
         <ThemeAccount />
+      </Suspense>
+      <Suspense fallback={null}>
+        <IdleLockLoader />
       </Suspense>
     </main>
   );
