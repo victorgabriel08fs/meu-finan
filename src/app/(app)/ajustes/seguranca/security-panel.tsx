@@ -16,10 +16,12 @@ import {
   PASSKEY_CONFIRMATION_REQUIRED,
 } from "@/lib/admin/second-factor";
 import { authClient } from "@/lib/auth-client";
+import type { IdleLockMinutes } from "@/lib/security/idle-lock";
 import {
   LEAKED_PASSWORD_MESSAGE,
   PASSWORD_COMPROMISED,
 } from "@/lib/security/messages";
+import { IdleLockCard } from "./idle-lock-card";
 import { SocialCard, type SocialCardProps } from "./social-card";
 
 export type PasskeyItem = {
@@ -74,6 +76,7 @@ export function SecurityPanel({
   accessReset = false,
   passkeyConfirmation = null,
   social = null,
+  idleLock = null,
 }: {
   passkeys: PasskeyItem[];
   sessions: SessionItem[];
@@ -87,6 +90,8 @@ export function SecurityPanel({
   passkeyConfirmation?: string | null;
   /** "Conta Google", when the deployment has Google and the person may use it. */
   social?: SocialCardProps | null;
+  /** "Bloqueio automático", only with the flag bloqueio_inatividade. */
+  idleLock?: { minutes: IdleLockMinutes; googleLinked: boolean } | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -162,6 +167,12 @@ export function SecurityPanel({
 
       {social ? <SocialCard {...social} /> : null}
       <PasswordCard />
+      {idleLock ? (
+        <IdleLockCard
+          initial={idleLock.minutes}
+          googleLinked={idleLock.googleLinked}
+        />
+      ) : null}
       <SessionsCard sessions={sessions} busy={busy} run={run} />
 
       <Button

@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GOOGLE_FLAG, socialLinkErrorMessage } from "@/lib/auth/social";
+import { toIdleLockMinutes } from "@/lib/security/idle-lock";
 import { auth } from "@/server/auth";
 import { enabledSocialProviders } from "@/server/auth-social";
 import { getAdminAccess, getSession, requireUser } from "@/server/dal";
+import { settingsRowOf } from "@/server/domain/preferences";
 import { getFlags } from "@/server/flags";
 import { describeDevice } from "./device";
 import {
@@ -42,18 +44,27 @@ async function SecurityContent({
   const user = await requireUser();
   const requestHeaders = await headers();
   const googleAvailable = enabledSocialProviders().includes("google");
-  const [passkeys, sessions, current, params, adminAccess, accounts, flags] =
-    await Promise.all([
-      auth.api.listPasskeys({ headers: requestHeaders }),
-      auth.api.listSessions({ headers: requestHeaders }),
-      getSession(),
-      searchParams,
-      getAdminAccess(),
-      googleAvailable
-        ? auth.api.listUserAccounts({ headers: requestHeaders })
-        : [],
-      getFlags(user.id),
-    ]);
+  const [
+    passkeys,
+    sessions,
+    current,
+    params,
+    adminAccess,
+    accounts,
+    flags,
+    settings,
+  ] = await Promise.all([
+    auth.api.listPasskeys({ headers: requestHeaders }),
+    auth.api.listSessions({ headers: requestHeaders }),
+    getSession(),
+    searchParams,
+    getAdminAccess(),
+    googleAvailable
+      ? auth.api.listUserAccounts({ headers: requestHeaders })
+      : [],
+    getFlags(user.id),
+    settingsRowOf(user.id),
+  ]);
 
   const passkeyItems: PasskeyItem[] = passkeys.map((item) => ({
     id: item.id,
@@ -101,6 +112,14 @@ async function SecurityContent({
       accessReset={params.redefinido === "1"}
       passkeyConfirmation={
         adminAccess?.secondFactor === "confirm" ? user.id : null
+      }
+      idleLock={
+        flags.bloqueio_inatividade
+          ? {
+              minutes: toIdleLockMinutes(settings?.idleLockMinutes),
+              googleLinked: googleLink !== undefined,
+            }
+          : null
       }
     />
   );
