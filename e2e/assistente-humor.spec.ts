@@ -90,7 +90,10 @@ test.describe("Ana, com a flag", () => {
     ).toBe(true);
 
     // History: edit yesterday, delete it and undo.
-    await page.getByRole("link", { name: /Histórico do humor/ }).click();
+    await page
+      .getByRole("navigation", { name: "Seções do Assistente" })
+      .getByRole("link", { name: "Humor" })
+      .click();
     await expect(page).toHaveURL(/\/assistente\/humor/);
     const yesterday = page.getByRole("button", { name: /Ontem/ });
     await expect(yesterday).toBeVisible({ timeout: 30_000 });
@@ -163,11 +166,23 @@ test.describe("Bruno, sem a flag", () => {
     });
     await expect(page.locator('a[href^="/assistente"]')).toHaveCount(0);
 
-    for (const path of ["/assistente", "/assistente/humor"]) {
+    for (const path of [
+      "/assistente",
+      "/assistente/humor",
+      "/assistente/habitos",
+      "/assistente/metas",
+    ]) {
       await page.goto(path);
       await expect(
         page.getByRole("heading", { name: "Página não encontrada" }),
       ).toBeVisible({ timeout: 30_000 });
+      // The title and the tabs never show before the 404.
+      await expect(
+        page.getByRole("navigation", { name: "Seções do Assistente" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: "Assistente" }),
+      ).toHaveCount(0);
     }
   });
 });
