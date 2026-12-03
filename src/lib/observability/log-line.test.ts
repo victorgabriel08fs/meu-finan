@@ -44,4 +44,16 @@ describe("formatLogLine", () => {
     );
     expect(line).not.toContain("ana@ex.com");
   });
+
+  it("keeps an error code, however long", () => {
+    const parsed = JSON.parse(
+      formatLogLine(
+        "warn",
+        "auth.sign_in_failed",
+        { method: "passkey", code: "PASSKEY_USER_VERIFICATION_REQUIRED" },
+        NOW,
+      ),
+    );
+    expect(parsed.code).toBe("PASSKEY_USER_VERIFICATION_REQUIRED");
+  });
 });

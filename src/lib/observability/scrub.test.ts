@@ -73,6 +73,15 @@ describe("scrubText", () => {
     expect(scrubText("Bearer abc.def")).toBe("Bearer [segredo]");
     expect(scrubText(`k=${"a".repeat(40)}`)).toContain("[segredo]");
   });
+
+  it("keeps long error codes, still masking tokens that resemble them", () => {
+    expect(scrubText("PASSKEY_USER_VERIFICATION_REQUIRED")).toBe(
+      "PASSKEY_USER_VERIFICATION_REQUIRED",
+    );
+    expect(scrubText("A".repeat(40))).toBe("[segredo]");
+    expect(scrubText("ABCD1234EFGH5678_IJKL9012MNOP3456")).toBe("[segredo]");
+    expect(scrubText(`x_${"Ab3_".repeat(10)}`)).toBe("[segredo]");
+  });
 });
 
 describe("scrubUrl", () => {

@@ -77,6 +77,12 @@ export function scrubUrl(url: string): string {
   return origin + masked.join("/");
 }
 
+/**
+ * An error code such as PASSKEY_USER_VERIFICATION_REQUIRED: upper-case words
+ * joined by underscores, no digits. A random token never looks like this.
+ */
+const ERROR_CODE = /^[A-Z]{2,20}(?:_[A-Z]{2,20})+$/;
+
 /** Removes what must never leave in free text (messages, SQL errors, URLs). */
 export function scrubText(text: string): string {
   let out = text.replace(/params:[\s\S]*$/i, "params: [removidos]");
@@ -93,7 +99,9 @@ export function scrubText(text: string): string {
   out = out.replace(/\b\d{1,3}(?:\.\d{3})*,\d{2}\b/g, "[valor]");
   out = out.replace(/Bearer\s+\S+/gi, "Bearer [segredo]");
   out = out.replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[segredo]");
-  out = out.replace(/\b[A-Za-z0-9_-]{32,}\b/g, "[segredo]");
+  out = out.replace(/\b[A-Za-z0-9_-]{32,}\b/g, (match) =>
+    ERROR_CODE.test(match) ? match : "[segredo]",
+  );
   return out;
 }
 

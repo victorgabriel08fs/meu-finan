@@ -15,6 +15,19 @@ import {
 } from "./motion";
 import { UnlockPanel, type UnlockPanelProps } from "./unlock-panel";
 
+/**
+ * Events the page's layers listen for on the document to dismiss themselves.
+ * Clicks still reach the lock's own buttons (React reads `click`), and
+ * typing and focus need no listener of theirs here.
+ */
+const ISOLATED_EVENTS = [
+  "pointerdown",
+  "mousedown",
+  "touchstart",
+  "focusin",
+  "focusout",
+] as const;
+
 type LockOverlayProps = Omit<
   UnlockPanelProps,
   "variant" | "returnTo" | "headingRef" | "headingId" | "animateLock"
@@ -44,6 +57,32 @@ export function LockOverlay({
   const headingId = useId();
   const leavingRef = useRef(leaving);
   leavingRef.current = leaving;
+
+  // The layers under it (Radix sheets, popovers, tips) dismiss themselves
+  // on a pointer or focus "outside" them, heard on the document: the Nova
+  // transação would close, with what was typed. What happens inside the lock
+  // stops at the window, before them. Registered before the dialog opens
+  // (layout effects run in order), so its first focus is covered too.
+  useLayoutEffect(() => {
+    const isolate = (event: Event) => {
+      const dialog = dialogRef.current;
+      if (
+        dialog &&
+        event.target instanceof Node &&
+        dialog.contains(event.target)
+      ) {
+        event.stopImmediatePropagation();
+      }
+    };
+    for (const type of ISOLATED_EVENTS) {
+      window.addEventListener(type, isolate, { capture: true });
+    }
+    return () => {
+      for (const type of ISOLATED_EVENTS) {
+        window.removeEventListener(type, isolate, { capture: true });
+      }
+    };
+  }, []);
 
   // Synchronous with the render that locked (flushSync on a return), so the
   // first frame back is already covered.
@@ -104,10 +143,8 @@ export function LockOverlay({
       // either.
       onKeyDown={(event) => event.stopPropagation()}
       onKeyUp={(event) => event.stopPropagation()}
-      onPointerDown={(event) => event.stopPropagation()}
       onPointerUp={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
-      onFocus={(event) => event.stopPropagation()}
       className={cn(
         // pointer-events-auto: an open Radix layer under it (a sheet, a tip)
         // sets pointer-events: none on <body>, which the dialog would inherit.
