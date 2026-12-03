@@ -1,3 +1,5 @@
+import { TZDate } from "@date-fns/tz";
+
 /**
  * Mood of the Assistente (doc 02 §6.21): the five levels, their labels and the
  * limits shared by the screens, the actions and the domain. Pure.
@@ -14,6 +16,18 @@ export const MOOD_HISTORY_DAYS = 30;
 
 /** Oldest day the server accepts, in days before today. */
 export const MOOD_PAST_LIMIT_DAYS = 365;
+
+/**
+ * Local hour from which the Início asks "Como você está hoje?": the mood of a
+ * day is clearer from the middle of it on (owner's decision). The Assistente
+ * itself takes a mood at any hour.
+ */
+export const MOOD_CHECK_IN_FROM_HOUR = 14;
+
+/** Whether the Início check-in shows at `at` in the person's time zone. */
+export function isMoodCheckInTime(at: number, timeZone: string): boolean {
+  return new TZDate(at, timeZone).getHours() >= MOOD_CHECK_IN_FROM_HOUR;
+}
 
 /** Window of "Você gasta mais em dias ruins?", today included. */
 export const MOOD_INSIGHT_DAYS = 90;
