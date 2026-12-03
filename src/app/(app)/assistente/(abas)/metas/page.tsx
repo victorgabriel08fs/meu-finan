@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/app/page-header";
 import { PersonalGoalsList } from "@/components/assistant/personal-goals-list";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/server/dal";
@@ -37,10 +36,7 @@ async function Goals() {
   ]);
   return (
     <>
-      <PageHeader
-        title="Metas"
-        back={{ href: "/assistente", label: "Assistente" }}
-      />
+      <h2 className="sr-only">Metas</h2>
       <PersonalGoalsList
         today={ctx.todayIso}
         active={overview.active}
@@ -53,16 +49,10 @@ async function Goals() {
   );
 }
 
-/** Header, the button and three cards (§5.17). */
+/** The button and three cards (§5.17). */
 function GoalsSkeleton() {
   return (
     <LoadingRegion className="flex flex-col gap-7">
-      <div className="flex flex-col pt-[env(safe-area-inset-top)]">
-        <div className="flex h-13 items-center">
-          <Skeleton className="h-6 w-28 rounded-chip" />
-        </div>
-        <Skeleton className="h-8.5 w-28 rounded-chip" />
-      </div>
       <div className="flex flex-col gap-3">
         <Skeleton className="h-11 w-36 rounded-full" />
         <Skeleton className="h-32 rounded-2xl" />

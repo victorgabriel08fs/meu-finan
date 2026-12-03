@@ -1,9 +1,6 @@
-import { CalendarDays, Flag, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { InsetList, InsetListItem } from "@/components/app/inset-list";
-import { PageHeader } from "@/components/app/page-header";
 import { HabitsTodayCard } from "@/components/assistant/habits-today-card";
 import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
 import { MoodTodayCard } from "@/components/assistant/mood-today-card";
@@ -31,7 +28,7 @@ export const metadata: Metadata = { title: "Assistente" };
  * Assistente (doc 02 §6.21), early access behind assistente_pessoal: today's
  * mood and habits, the next steps of the personal goals, the patterns of the mood with money (or, while there is
  * none, how it moves spending) and the way to the habits, the goals and
- * the history.
+ * the history (the tabs above).
  * With the flag off the page does not exist.
  */
 export default function AssistentePage() {
@@ -71,7 +68,7 @@ async function Assistant() {
   );
   return (
     <>
-      <PageHeader title="Assistente" />
+      <h2 className="sr-only">Resumo</h2>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <MoodTodayCard day={ctx.todayIso} entry={today} />
         <HabitsTodayCard
@@ -102,44 +99,20 @@ async function Assistant() {
           <MoodSpendingCard insight={insight} />
         )}
       </div>
-      <InsetList>
-        <InsetListItem
-          icon={<ListChecks />}
-          label="Hábitos"
-          description="Sequências e a semana"
-          href="/assistente/habitos"
-        />
-        <InsetListItem
-          icon={<Flag />}
-          label="Metas"
-          description="Etapas e prazos"
-          href="/assistente/metas"
-        />
-        <InsetListItem
-          icon={<CalendarDays />}
-          label="Histórico do humor"
-          description="Últimos 30 dias"
-          href="/assistente/humor"
-        />
-      </InsetList>
     </>
   );
 }
 
-/** Header, today's cards, the next steps, the patterns and the rows (§5.17). */
+/** Today's cards, the next steps and the patterns (§5.17). */
 function AssistantSkeleton() {
   return (
     <LoadingRegion className="flex flex-col gap-7">
-      <div className="flex flex-col pt-[env(safe-area-inset-top)]">
-        <Skeleton className="mt-13 h-8.5 w-44 rounded-chip" />
-      </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Skeleton className="h-62 rounded-card" />
         <Skeleton className="h-48 rounded-card" />
         <Skeleton className="h-56 rounded-card" />
         <Skeleton className="h-24 rounded-card" />
       </div>
-      <Skeleton className="h-32 rounded-2xl" />
     </LoadingRegion>
   );
 }
