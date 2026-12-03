@@ -13,14 +13,6 @@ async function settle(page: Page) {
   await page.waitForTimeout(1_500);
 }
 
-/** The "Novembro fechou" sheet opens by itself on the Início: close it. */
-async function dismissRecap(page: Page) {
-  const later = page.getByRole("button", { name: "Agora não" });
-  if (await later.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    await later.click();
-  }
-}
-
 test.describe("Ana, com a flag", () => {
   test.setTimeout(240_000);
 
@@ -29,7 +21,6 @@ test.describe("Ana, com a flag", () => {
   }) => {
     // Início: the quick card lists today's habits, one tap each.
     await page.goto("/inicio");
-    await dismissRecap(page);
     await expect(
       page.getByRole("heading", { name: "Hábitos de hoje" }),
     ).toBeVisible({ timeout: 30_000 });

@@ -67,3 +67,17 @@ export function monthNamePtBr(ym: string): string {
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 1, 15)));
 }
+
+/**
+ * The Retrospectiva invite (recap-invite.tsx) opens by itself on the Início in
+ * the first 7 days of a month; the e2e marks every month as seen. The key is
+ * `recapStorageKey` in src/components/recap/model.ts (not imported: it pulls
+ * in the components). "9999-12" is always >= the month being asked about.
+ */
+export async function markRecapSeen(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const response = await fetch("/api/auth/get-session");
+    const { user } = await response.json();
+    localStorage.setItem(`meu-finan:retrospectiva-vista:${user.id}`, "9999-12");
+  });
+}

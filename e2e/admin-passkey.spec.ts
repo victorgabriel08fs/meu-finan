@@ -5,6 +5,7 @@ import {
   BRUNO_EMAIL,
   BRUNO_PASSWORD,
   EMAIL,
+  markRecapSeen,
   OWNER_PASSKEY,
   PASSWORD,
 } from "./demo";
@@ -36,6 +37,7 @@ test("senha sozinha não abre a Administração; confirmar com a passkey abre", 
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await markRecapSeen(page);
 
   // The authenticator comes after the password sign-in: it is a second device.
   const cdp = await context.newCDPSession(page);
@@ -124,6 +126,7 @@ test("quem não é administrador recebe a página 404 na confirmação e na Admi
   await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
+  await markRecapSeen(page);
 
   // The 404 page instead of the content (the status is 200 once it streams).
   for (const path of ["/ajustes/seguranca/admin", "/admin/usuarios"]) {

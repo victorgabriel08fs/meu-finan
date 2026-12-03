@@ -118,9 +118,7 @@ test("Guardar a sobra abre a transferência para a caixinha, preenchida", async 
   // The month closed is whichever the screen says, never the one of the day
   // this was written.
   expect(month, "mês do fechamento na tela").toBeTruthy();
-  await expect(
-    sheet.locator(`input[value="Sobra de ${month}"]`),
-  ).toBeVisible();
+  await expect(sheet.locator(`input[value="Sobra de ${month}"]`)).toBeVisible();
   await expect(sheet).toContainText(toSave ?? "");
   // Nothing is saved: closing leaves the leftover where it was.
   await page.keyboard.press("Escape");

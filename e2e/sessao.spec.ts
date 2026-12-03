@@ -6,7 +6,12 @@ import {
   type Route,
   test,
 } from "@playwright/test";
-import { BRUNO_EMAIL, BRUNO_PASSWORD, OWNER_STATE } from "./demo";
+import {
+  BRUNO_EMAIL,
+  BRUNO_PASSWORD,
+  markRecapSeen,
+  OWNER_STATE,
+} from "./demo";
 
 // Changing accounts on one device (doc 02 §6.1). Signing in and out are full
 // page loads, so nothing kept in memory (the sign-in form, stores, pages the
@@ -55,6 +60,7 @@ async function signInAsBruno(page: Page) {
   await markDocument(page);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
+  await markRecapSeen(page);
   await expect(page.getByRole("heading", { name: /, Bruno$/ })).toBeVisible({
     timeout: 30_000,
   });
