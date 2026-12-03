@@ -128,7 +128,13 @@ export const goals = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check("goals_target_cents_check", sql`${t.targetCents} > 0`)],
+  (t) => [
+    check("goals_target_cents_check", sql`${t.targetCents} > 0`),
+    // Target of personal_goals' composite foreign key (NO ACTION): goals are
+    // never deleted, only archived. If a DELETE ever comes, clear
+    // personal_goals.financial_goal_id in the same transaction first.
+    unique("goals_id_user_id_key").on(t.id, t.userId),
+  ],
 );
 
 /** Monthly limit per category; `month` is the first day of the financial month. */

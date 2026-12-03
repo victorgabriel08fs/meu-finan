@@ -881,6 +881,24 @@ describe("deleting an account", () => {
     await m.db
       .insert(s.habitChecks)
       .values({ userId: rui, habitId: habit.id, day: "2026-10-01" });
+    // A personal goal linked to Rui's financial goal, and its step
+    // (sensitive: they go with the account; the NO ACTION key to goals
+    // does not block it).
+    const [personalGoal] = await m.db
+      .insert(s.personalGoals)
+      .values({
+        userId: rui,
+        name: "Tirar a certificação",
+        area: "professional",
+        startedOn: "2026-10-01",
+        financialGoalId: goal,
+      })
+      .returning({ id: s.personalGoals.id });
+    await m.db.insert(s.personalGoalSteps).values({
+      userId: rui,
+      goalId: personalGoal.id,
+      title: "Marcar a prova",
+    });
     await m.db.insert(s.passkey).values({
       id: "passkey-rui",
       publicKey: "chave",

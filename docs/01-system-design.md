@@ -534,7 +534,8 @@ create table goals (
   achieved_at         timestamptz,
   archived_at         timestamptz,
   created_at          timestamptz not null default now(),
-  updated_at          timestamptz not null default now()
+  updated_at          timestamptz not null default now(),
+  unique (id, user_id)                 -- alvo da chave composta de personal_goals
 );
 
 create table imports (
@@ -737,6 +738,36 @@ create table habit_checks (            -- um dia feito de um hábito; fora do ex
   created_at timestamptz not null default now(),
   primary key (user_id, habit_id, day),
   foreign key (habit_id, user_id) references habits (id, user_id) on delete cascade
+);
+
+create table personal_goals (         -- metas sem dinheiro, com etapas; fora do export por ora
+  id                uuid primary key,
+  user_id           text not null references "user"(id) on delete cascade,
+  name              text not null check (char_length(name) between 1 and 60),
+  area              text not null,       -- personal | professional | health | studies | relationships | leisure | other
+  deadline          date,                -- opcional, dia local
+  financial_goal_id uuid,                -- meta financeira da mesma pessoa, só leitura
+  started_on        date not null,       -- dia local da criação (ritmo frente ao prazo)
+  sort_order        integer not null default 0,
+  completed_on      date,
+  archived_at       timestamptz,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  unique (id, user_id),                  -- alvo da chave composta de personal_goal_steps
+  -- NO ACTION: goals nunca são excluídas (só arquivadas); ao excluir a conta, as duas somem juntas
+  foreign key (financial_goal_id, user_id) references goals (id, user_id)
+);
+
+create table personal_goal_steps (     -- etapas ordenadas; somem com a meta
+  id         uuid primary key,
+  user_id    text not null references "user"(id) on delete cascade,
+  goal_id    uuid not null,
+  title      text not null check (char_length(title) between 1 and 80),
+  sort_order integer not null default 0,
+  done_at    timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key (goal_id, user_id) references personal_goals (id, user_id) on delete cascade
 );
 
 create table job_runs (

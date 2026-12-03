@@ -214,4 +214,33 @@ describe("sensitive keys", () => {
       route: "/a",
     });
   });
+
+  it("removes personal goals, their steps and deadlines, keeping metadata", () => {
+    const out = scrubEvent({
+      tags: {
+        goal: "x",
+        goalName: "x",
+        meta: "x",
+        metas: "x",
+        steps: "x",
+        etapa: "x",
+        prazo: "2027-01-01",
+        deadline: "2027-01-01",
+        metadata: "ok",
+        route: "/a",
+      },
+    });
+    expect(out.tags).toEqual({
+      goal: "[removido]",
+      goalName: "[removido]",
+      meta: "[removido]",
+      metas: "[removido]",
+      steps: "[removido]",
+      etapa: "[removido]",
+      prazo: "[removido]",
+      deadline: "[removido]",
+      metadata: "ok",
+      route: "/a",
+    });
+  });
 });

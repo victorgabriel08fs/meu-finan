@@ -55,6 +55,8 @@ import {
   marketRates,
   moodEntries,
   notifications,
+  personalGoalSteps,
+  personalGoals,
   session,
   shareMembers,
   transactions,
@@ -670,6 +672,22 @@ async function main(): Promise<void> {
       expectedRate: { index: "ipca", spread: 0.06 },
     },
   ]);
+  // The financial side of Ana's "Fazer o curso de inglês" (a personal goal).
+  const [courseGoal] = await db
+    .insert(goals)
+    .values({
+      userId,
+      name: "Curso de inglês",
+      icon: "graduation-cap",
+      color: "cat-7",
+      targetCents: 300_000,
+      targetDate: inMonths(8),
+      accountId: null,
+      initialCents: 120_000,
+      monthlyPlanCents: 22_500,
+      expectedRate: null,
+    })
+    .returning({ id: goals.id });
 
   // Market rates (as the daily cron would sync them) ------------------------------
   const rates = [];
@@ -698,6 +716,7 @@ async function main(): Promise<void> {
   const inviteUrl = await seedPeople({ id: userId, name: "Ana" }, origin);
   await seedMood(ctx);
   await seedHabits(ctx);
+  await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
 
   // Tips -----------------------------------------------------------------------
   // Off for every account (Ana, Bruno, Dani and the pending invite) with --sem-dicas.
@@ -1026,6 +1045,114 @@ async function seedHabits(ctx: Awaited<ReturnType<typeof getUserContext>>) {
     }
   }
   await db.insert(habitChecks).values(checks);
+}
+
+/**
+ * Personal goals of the Assistente for Ana, started 30 days ago: a
+ * certification due in 10 days and behind its pace, the English course
+ * linked to her financial goal, a book with every step done (ready for
+ * "Concluir meta"), a run done 12 days ago and archived photos. Inserted with
+ * `db` outside any transaction, as the habits.
+ */
+async function seedPersonalGoals(
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+  { courseGoalId }: { courseGoalId: string },
+) {
+  const day = (offset: number) => iso(addDays(ctx.today, offset));
+  const doneAt = new Date(`${day(-2)}T12:00:00Z`);
+  const plan: {
+    name: string;
+    area: "personal" | "professional" | "health" | "studies" | "leisure";
+    deadline: string | null;
+    financialGoalId?: string;
+    completedOn?: string;
+    archivedAt?: Date;
+    steps: [string, boolean][];
+  }[] = [
+    {
+      name: "Tirar a certificação de nuvem",
+      area: "professional",
+      deadline: day(10),
+      steps: [
+        ["Escolher a certificação", true],
+        ["Montar um plano de estudo", true],
+        ["Fazer um simulado", false],
+        ["Marcar a prova", false],
+        ["Fazer a prova", false],
+      ],
+    },
+    {
+      name: "Fazer o curso de inglês",
+      area: "studies",
+      deadline: day(120),
+      financialGoalId: courseGoalId,
+      steps: [
+        ["Pesquisar escolas", true],
+        ["Fazer a inscrição", false],
+        ["Concluir o nível 1", false],
+      ],
+    },
+    {
+      name: "Ler “O Hobbit”",
+      area: "personal",
+      deadline: null,
+      steps: [
+        ["Ler a primeira metade", true],
+        ["Terminar o livro", true],
+      ],
+    },
+    {
+      name: "Correr 5 km",
+      area: "health",
+      deadline: null,
+      completedOn: day(-12),
+      steps: [
+        ["Correr 2 km sem parar", true],
+        ["Correr 3 km", true],
+        ["Correr 5 km", true],
+      ],
+    },
+    {
+      name: "Organizar as fotos",
+      area: "leisure",
+      deadline: null,
+      archivedAt: new Date(`${day(-5)}T12:00:00Z`),
+      steps: [
+        ["Juntar as fotos do celular", true],
+        ["Separar por ano", false],
+        ["Fazer um álbum", false],
+      ],
+    },
+  ];
+  const created = await db
+    .insert(personalGoals)
+    .values(
+      plan.map((goal, sortOrder) => ({
+        userId: ctx.userId,
+        name: goal.name,
+        area: goal.area,
+        deadline: goal.deadline,
+        financialGoalId: goal.financialGoalId ?? null,
+        startedOn: day(-30),
+        sortOrder,
+        completedOn: goal.completedOn ?? null,
+        archivedAt: goal.archivedAt ?? null,
+      })),
+    )
+    .returning({ id: personalGoals.id, name: personalGoals.name });
+  const idOf = (name: string) =>
+    created.find((goal) => goal.name === name)?.id ?? "";
+  await db.insert(personalGoalSteps).values(
+    plan.flatMap((goal) =>
+      goal.steps.map(([title, done], sortOrder) => ({
+        userId: ctx.userId,
+        goalId: idOf(goal.name),
+        title,
+        sortOrder,
+        doneAt: done ? doneAt : null,
+      })),
+    ),
+  );
 }
 
 /**

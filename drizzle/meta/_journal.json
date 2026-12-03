@@ -162,6 +162,20 @@
       "when": 1796255823528,
       "tag": "0022_assistente_habitos",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796303422178,
+      "tag": "0023_assistente_metas_chave",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796303422821,
+      "tag": "0024_assistente_metas",
+      "breakpoints": true
     }
   ]
 }

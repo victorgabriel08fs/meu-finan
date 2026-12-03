@@ -56,10 +56,11 @@ import {
 } from "@/lib/habits/stats";
 import { db, type Executor } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
-import { habitChecks, habits, user } from "@/server/db/schema";
+import { habitChecks, habits } from "@/server/db/schema";
 import type { UserContext } from "./context";
 import { DomainError } from "./errors";
 import { listMoodEntries, type MoodEntry } from "./mood";
+import { lockPerson } from "./person-lock";
 
 export {
   HABIT_ARCHIVED,
@@ -162,15 +163,6 @@ function validSchedule(frequency: HabitFrequency) {
     throw new DomainError(HABIT_TIMES_INVALID);
   }
   return frequencyToRow(frequency);
-}
-
-/** Locks the person's row: a mutex for the limit and the name, per person. */
-async function lockPerson(ctx: UserContext, tx: Executor) {
-  await tx
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.id, ctx.userId))
-    .for("no key update");
 }
 
 async function activeCount(ctx: UserContext, tx: Executor): Promise<number> {

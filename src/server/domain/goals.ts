@@ -14,7 +14,7 @@ import {
   toMonthlyRate,
   toYearMonth,
 } from "@/lib/finance";
-import { db } from "@/server/db/client";
+import { db, type Executor } from "@/server/db/client";
 import {
   type ColorToken,
   finAccounts,
@@ -157,6 +157,33 @@ export async function listGoals(ctx: UserContext): Promise<GoalItem[]> {
   ]);
   const active = byId(accounts);
   return rows.map((row) => toGoalItem(ctx, row, active, market));
+}
+
+export type GoalOption = {
+  id: string;
+  name: string;
+  icon: string;
+  color: ColorToken;
+};
+
+/**
+ * The active goals as options (a personal goal may point at one): no
+ * balance, so no accounts or rates are read.
+ */
+export async function listGoalOptions(
+  ctx: UserContext,
+  executor: Executor = db,
+): Promise<GoalOption[]> {
+  return executor
+    .select({
+      id: goals.id,
+      name: goals.name,
+      icon: goals.icon,
+      color: goals.color,
+    })
+    .from(goals)
+    .where(and(eq(goals.userId, ctx.userId), isNull(goals.archivedAt)))
+    .orderBy(asc(goals.createdAt));
 }
 
 export type GoalDetail = GoalItem & {

@@ -220,3 +220,15 @@ export const HABIT_COLOR_TOKENS = [
   "cat-7",
   "cat-8",
 ] as const satisfies readonly ColorToken[];
+
+/** personal_goals.area; the same list as PERSONAL_GOAL_AREAS (src/lib/personal-goals/rules.ts). */
+export const PERSONAL_GOAL_AREAS = [
+  "personal",
+  "professional",
+  "health",
+  "studies",
+  "relationships",
+  "leisure",
+  "other",
+] as const;
+export type PersonalGoalAreaKind = (typeof PERSONAL_GOAL_AREAS)[number];
