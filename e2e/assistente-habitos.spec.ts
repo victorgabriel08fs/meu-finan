@@ -45,7 +45,7 @@ test.describe("Ana, com a flag", () => {
     // The list shows it done; unmark there to leave the demo as it was.
     await page.goto("/assistente/habitos");
     await expect(
-      page.getByRole("heading", { name: "Hábitos", level: 1 }),
+      page.getByRole("heading", { name: "Hábitos", level: 2 }),
     ).toBeVisible({ timeout: 30_000 });
     const today = page.getByRole("checkbox", { name: "Treinar, hoje" });
     await expect(today).toHaveAttribute("aria-checked", "true", {

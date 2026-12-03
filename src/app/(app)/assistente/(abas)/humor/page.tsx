@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/app/empty-state";
-import { PageHeader } from "@/components/app/page-header";
 import { SectionHeader } from "@/components/app/section-header";
 import { MoodHistory } from "@/components/assistant/mood-history";
 import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
@@ -44,10 +43,7 @@ async function Humor() {
   const recorded = insight.levels.some((row) => row.days > 0);
   return (
     <>
-      <PageHeader
-        title="Humor"
-        back={{ href: "/assistente", label: "Assistente" }}
-      />
+      <h2 className="sr-only">Humor</h2>
       {recorded ? (
         <MoodSpendingCard insight={insight} full />
       ) : (
@@ -59,7 +55,7 @@ async function Humor() {
         />
       )}
       {recorded ? (
-        <section id="padroes" className="scroll-mt-16">
+        <section id="padroes" className="scroll-mt-28">
           <PatternsCard patterns={patterns.patterns} full />
         </section>
       ) : null}
@@ -71,16 +67,10 @@ async function Humor() {
   );
 }
 
-/** Header, the spending card and the first days (§5.17). */
+/** The spending card and the first days (§5.17). */
 function HumorSkeleton() {
   return (
     <LoadingRegion className="flex flex-col gap-7">
-      <div className="flex flex-col pt-[env(safe-area-inset-top)]">
-        <div className="flex h-13 items-center">
-          <Skeleton className="h-6 w-28 rounded-chip" />
-        </div>
-        <Skeleton className="h-8.5 w-32 rounded-chip" />
-      </div>
       <Skeleton className="h-96 rounded-card" />
       <Skeleton className="h-48 rounded-card" />
       <div className="flex flex-col gap-3">

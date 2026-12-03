@@ -5,6 +5,8 @@ import {
   LIST_STAGGER_MS,
   ringDashOffset,
   staggerDelay,
+  tabDirection,
+  tabIndexOf,
 } from "./motion";
 
 describe("staggerDelay", () => {
@@ -45,5 +47,20 @@ describe("celebrationSparks", () => {
     expect(celebrationSparks(8, 36)).toEqual(sparks);
     expect(sparks[7].delay).toBeGreaterThan(sparks[0].delay);
     expect(celebrationSparks(0, 36)).toEqual([]);
+  });
+});
+
+describe("tabs", () => {
+  const hrefs = ["/a", "/a/b", "/a/c"];
+  it("tabIndexOf", () => {
+    expect(tabIndexOf(hrefs, "/a")).toBe(0);
+    expect(tabIndexOf(hrefs, "/a/c/x")).toBe(2);
+    expect(tabIndexOf(hrefs, "/z")).toBeNull();
+  });
+  it("tabDirection", () => {
+    expect(tabDirection(0, 2)).toBe(1);
+    expect(tabDirection(2, 0)).toBe(-1);
+    expect(tabDirection(1, 1)).toBe(0);
+    expect(tabDirection(null, 1)).toBe(0);
   });
 });

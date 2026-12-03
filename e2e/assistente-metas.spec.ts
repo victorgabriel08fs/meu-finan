@@ -75,7 +75,7 @@ test.describe("Ana, com a flag", () => {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto("/assistente/metas");
     await expect(
-      page.getByRole("heading", { name: "Metas", level: 1 }),
+      page.getByRole("heading", { name: "Metas", level: 2 }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: "Nova meta" }).click();

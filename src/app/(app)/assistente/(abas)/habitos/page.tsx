@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/app/page-header";
 import { HabitsList } from "@/components/assistant/habits-list";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/server/dal";
@@ -32,10 +31,7 @@ async function Habits() {
   const overview = await habitsOverview(ctx);
   return (
     <>
-      <PageHeader
-        title="Hábitos"
-        back={{ href: "/assistente", label: "Assistente" }}
-      />
+      <h2 className="sr-only">Hábitos</h2>
       <HabitsList
         today={ctx.todayIso}
         active={overview.active}
@@ -46,16 +42,10 @@ async function Habits() {
   );
 }
 
-/** Header, the buttons and three rows (§5.17). */
+/** The buttons and three rows (§5.17). */
 function HabitsSkeleton() {
   return (
     <LoadingRegion className="flex flex-col gap-7">
-      <div className="flex flex-col pt-[env(safe-area-inset-top)]">
-        <div className="flex h-13 items-center">
-          <Skeleton className="h-6 w-28 rounded-chip" />
-        </div>
-        <Skeleton className="h-8.5 w-32 rounded-chip" />
-      </div>
       <div className="flex flex-col gap-3">
         <Skeleton className="h-11 w-40 rounded-full" />
         <Skeleton className="h-96 rounded-2xl" />
