@@ -5,6 +5,8 @@
  * crossfade instead (REDUCED_FADE_MS). Only transform and opacity animate,
  * except the check-in's collapse (height, once, after it said thanks).
  */
+import { activeHrefOf } from "@/components/app/active-href";
+
 export const EASE_ENTER = [0.05, 0.7, 0.1, 1] as const;
 export const EASE_STANDARD = [0.2, 0, 0, 1] as const;
 export const EASE_EXIT = [0.3, 0, 0.8, 0.15] as const;
@@ -118,4 +120,23 @@ export function celebrationSparks(
       delay: (i * SPARK_STAGGER_MS) / 1000,
     };
   });
+}
+
+/** Switching tabs: the new content enters 12px from the side it lies on. */
+export const TAB_SLIDE_PX = 12;
+export const TAB_ENTER_MS = 240;
+
+/** Direction of a tab change: 1 to a later tab, -1 to an earlier, 0 none. */
+export function tabDirection(prev: number | null, next: number | null) {
+  if (prev === null || next === null || prev === next) return 0;
+  return next > prev ? 1 : -1;
+}
+
+/** Index of the tab whose href is `pathname` or a parent of it, else null. */
+export function tabIndexOf(hrefs: readonly string[], pathname: string) {
+  const href = activeHrefOf(
+    hrefs.map((h) => ({ href: h })),
+    pathname,
+  );
+  return href === null ? null : hrefs.indexOf(href);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -163,6 +163,7 @@ export function SegmentedLinks({
   className,
 }: SegmentedLinksProps) {
   const layoutId = `segmented-links-thumb-${useId()}`;
+  const reduce = useReducedMotion();
   return (
     <nav aria-label={ariaLabel} className={cn("@container", className)}>
       <ul className={trackClass}>
@@ -178,13 +179,15 @@ export function SegmentedLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   segmentClass,
+                  // 44px touch target around the 32px segment (§11)
+                  "after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
                   active ? "text-fg" : "text-fg-2 hover:text-fg",
                 )}
               >
                 {active ? (
                   <m.span
                     layoutId={layoutId}
-                    transition={SELECTION_SPRING}
+                    transition={reduce ? { duration: 0.12 } : SELECTION_SPRING}
                     className={thumbClass}
                   />
                 ) : null}
