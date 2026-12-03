@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * the selection (WAI-ARIA radio group pattern).
  */
 
-function useRovingRadios<T extends string>(
+export function useRovingRadios<T extends string>(
   values: readonly T[],
   value: T | null,
   onChange: (value: T) => void,

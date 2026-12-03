@@ -143,7 +143,8 @@ export function HabitsList({
         >
           <Button
             variant="ghost"
-            className="self-start"
+            // on-primary-soft over the hover fill: --primary there is 4.46:1.
+            className="self-start hover:text-on-primary-soft active:text-on-primary-soft"
             aria-expanded={showArchived}
             onClick={() => setShowArchived((open) => !open)}
           >

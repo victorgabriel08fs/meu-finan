@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  celebrationSparks,
   LIST_STAGGER_MAX,
   LIST_STAGGER_MS,
   ringDashOffset,
@@ -26,5 +27,23 @@ describe("ringDashOffset", () => {
     expect(ringDashOffset(100, -2)).toBe(100);
     expect(ringDashOffset(100, 3)).toBe(0);
     expect(ringDashOffset(100, Number.NaN)).toBe(100);
+  });
+});
+
+describe("celebrationSparks", () => {
+  it("spreads n sparks on the radius, deterministically, at distinct angles", () => {
+    const sparks = celebrationSparks(8, 36);
+    expect(sparks).toHaveLength(8);
+    expect(sparks[0]).toEqual({ x: 0, y: -36, delay: 0 });
+    for (const spark of sparks) {
+      expect(Math.hypot(spark.x, spark.y)).toBeCloseTo(36, 1);
+    }
+    const angles = new Set(
+      sparks.map((s) => Math.round(Math.atan2(s.y, s.x) * 1000)),
+    );
+    expect(angles.size).toBe(8);
+    expect(celebrationSparks(8, 36)).toEqual(sparks);
+    expect(sparks[7].delay).toBeGreaterThan(sparks[0].delay);
+    expect(celebrationSparks(0, 36)).toEqual([]);
   });
 });

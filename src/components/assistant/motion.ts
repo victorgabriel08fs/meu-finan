@@ -83,3 +83,39 @@ export function ringDashOffset(length: number, progress: number): number {
     : 0;
   return length * (1 - clamped);
 }
+
+/** Personal goals: the progress bar grows from 0 on first view, then follows. */
+export const PROGRESS_GROW_MS = 700;
+export const PROGRESS_CHANGE_MS = 360;
+/** The hub's "Próximo:" swaps after the check has drawn. */
+export const NEXT_STEP_SWAP_DELAY_MS = 400;
+export const NEXT_STEP_SWAP_MS = 240;
+/** How long a goal just done celebrates in place before leaving the list. */
+export const CELEBRATE_MS = 1400;
+export const CELEBRATE_PULSE_MS = 900;
+export const CELEBRATE_PULSE_DELAY_MS = 150;
+/** Sparks of the celebration: once, from the centre outwards. */
+export const SPARK_COUNT = 8;
+export const SPARK_DISTANCE_PX = 36;
+export const SPARK_MS = 700;
+export const SPARK_STAGGER_MS = 20;
+/** A card leaving (a goal done): fade and a slight shrink. */
+export const CARD_EXIT_MS = 240;
+
+/**
+ * Where each of `count` sparks ends, evenly around the centre (the first
+ * straight up), with its stagger in seconds. Deterministic.
+ */
+export function celebrationSparks(
+  count: number,
+  radius: number,
+): { x: number; y: number; delay: number }[] {
+  return Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => {
+    const angle = (2 * Math.PI * i) / count - Math.PI / 2;
+    return {
+      x: Math.round(Math.cos(angle) * radius * 100) / 100,
+      y: Math.round(Math.sin(angle) * radius * 100) / 100,
+      delay: (i * SPARK_STAGGER_MS) / 1000,
+    };
+  });
+}
