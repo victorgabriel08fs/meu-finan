@@ -55,3 +55,15 @@ export async function setTips(page: Page, on: boolean): Promise<void> {
  */
 export const LIA_EMAIL = "lia@meu-finan.local";
 export const LIA_PASSWORD = "meu-finan-lia";
+
+/**
+ * The month name ("novembro") of a `YYYY-MM`, as the screens write it in
+ * descriptions like "Sobra de novembro".
+ */
+export function monthNamePtBr(ym: string): string {
+  const [year, month] = ym.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 15)));
+}

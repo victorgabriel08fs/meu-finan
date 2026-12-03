@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { monthNamePtBr } from "./demo";
 import { expectNoHorizontalScroll } from "./layout";
 import { chooseTheme } from "./theme";
 
@@ -152,13 +153,20 @@ test("Guardar a sobra abre a transferência para a caixinha, preenchida", async 
   test.setTimeout(120_000);
   await openRecap(page);
   await page.keyboard.press("End");
+  // The month the recap tells is in the link to the full closing.
+  const href = await page
+    .getByRole("link", { name: "Ver o fechamento completo" })
+    .getAttribute("href");
+  const ym = new URL(href ?? "", page.url()).searchParams.get("mes") ?? "";
   await page.getByRole("button", { name: "Guardar a sobra" }).click();
   const sheet = page.getByRole("dialog", { name: "Nova transação" });
   await expect(sheet).toBeVisible({ timeout: 30_000 });
   await expect(
     sheet.getByRole("radio", { name: "Transferência" }),
   ).toBeChecked();
-  await expect(sheet.locator('input[value="Sobra de outubro"]')).toBeVisible();
+  await expect(
+    sheet.locator(`input[value="Sobra de ${monthNamePtBr(ym)}"]`),
+  ).toBeVisible();
   // With the sheet open the keys belong to it, not to the player.
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
