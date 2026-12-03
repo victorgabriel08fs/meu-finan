@@ -1,5 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import {
+  customizeButton,
+  homeSaved,
+  homeSheet,
+  restoreDefaultHome,
+} from "./home";
 import { chooseTheme } from "./theme";
 
 // Benefício (doc 02 §6.3, §6.7, §6.8; doc 03 §12): an account for vale-refeição
@@ -10,6 +16,12 @@ import { chooseTheme } from "./theme";
 // taken here. The account is archived at the end.
 
 test.describe.configure({ mode: "serial" });
+
+// The Início block of the "Quanto dá para gastar" test is turned off again
+// here even when that test dies before its own cleanup.
+test.afterAll(async ({ browser }) => {
+  await restoreDefaultHome(browser, test.info().project.use.baseURL);
+});
 
 const RUN = Date.now().toString(36).slice(-5);
 const VR = `VR antigo ${RUN}`;
@@ -64,18 +76,28 @@ async function saveEdit(page: Page) {
   await expect(sheet).toBeHidden();
 }
 
-const customizeButton = (page: Page) =>
-  page.getByRole("button", { name: "Personalizar o Início" });
-const homeSheet = (page: Page) =>
-  page.getByRole("dialog", { name: "Personalizar o Início" });
 const BLOCK = "Quanto dá para gastar por dia";
 
-async function toggleBlock(page: Page) {
+/**
+ * Turns the block on or off: sets it, never flips it, so a rerun after a test
+ * that died halfway still ends in the state asked for.
+ */
+async function setDailySpend(page: Page, on: boolean) {
   await page.goto("/inicio");
-  await customizeButton(page).click();
+  await customizeButton(page).click({ timeout: 30_000 });
   const sheet = homeSheet(page);
-  await sheet.getByRole("switch", { name: BLOCK, exact: true }).click();
-  await sheet.getByRole("button", { name: "Salvar" }).click();
+  const toggle = sheet.getByRole("switch", { name: BLOCK, exact: true });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-checked")) === String(on)) {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    return;
+  }
+  await toggle.click();
+  await Promise.all([
+    homeSaved(page),
+    sheet.getByRole("button", { name: "Salvar" }).click(),
+  ]);
   await expect(sheet).toBeHidden();
 }
 
@@ -190,7 +212,7 @@ test("Quanto dá para gastar: o benefício tem linha em 'Fora do total' e escond
   const vrSwitch = (name: string) =>
     chooser.getByRole("switch", { name, exact: false });
 
-  await toggleBlock(page);
+  await setDailySpend(page, true);
   try {
     await expect(today()).toBeVisible({ timeout: 30_000 });
     await expect(today().getByText("Fora do total")).toBeVisible();
@@ -233,7 +255,7 @@ test("Quanto dá para gastar: o benefício tem linha em 'Fora do total' e escond
       }
       await expect(chooser).toBeHidden({ timeout: 30_000 });
     }
-    await toggleBlock(page);
+    await setDailySpend(page, false);
   }
 });
 
