@@ -293,6 +293,31 @@ describe("exporting all of one's data", () => {
     }
   });
 
+  it("leaves the habits and their marks out of the export", async () => {
+    const { habits, habitChecks } = m.schema;
+    const [habit] = await m.db
+      .insert(habits)
+      .values({
+        userId: ANA.id,
+        name: "Hábito secreto da Ana",
+        icon: "droplet",
+        color: "cat-1",
+        frequency: "daily",
+        startsOn: "2026-10-01",
+      })
+      .returning({ id: habits.id });
+    await m.db
+      .insert(habitChecks)
+      .values({ userId: ANA.id, habitId: habit.id, day: "2026-10-01" });
+    try {
+      const text = JSON.stringify(await exportOf(ANA.id));
+      expect(text).not.toContain("Hábito secreto da Ana");
+      expect(text).not.toContain("habit");
+    } finally {
+      await m.db.delete(habits).where(eq(habits.userId, ANA.id));
+    }
+  });
+
   it("holds only the person's rows and, of a group, names and their part", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);

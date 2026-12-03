@@ -204,3 +204,19 @@ export const COLOR_TOKENS = [
   "neutral",
 ] as const;
 export type ColorToken = (typeof COLOR_TOKENS)[number];
+
+/** habits.frequency; the same list as HABIT_FREQUENCY_KINDS (src/lib/habits/rules.ts). */
+export const HABIT_FREQUENCY_KINDS = ["daily", "weekdays", "weekly"] as const;
+export type HabitFrequencyKind = (typeof HABIT_FREQUENCY_KINDS)[number];
+
+/** The colours a habit may use: COLOR_TOKENS without `neutral`. */
+export const HABIT_COLOR_TOKENS = [
+  "cat-1",
+  "cat-2",
+  "cat-3",
+  "cat-4",
+  "cat-5",
+  "cat-6",
+  "cat-7",
+  "cat-8",
+] as const satisfies readonly ColorToken[];

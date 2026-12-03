@@ -7,6 +7,7 @@ export * from "./auth";
 export * from "./categories";
 export * from "./enums";
 export * from "./flags";
+export * from "./habits";
 export * from "./mood";
 export * from "./planning";
 export * from "./relations";

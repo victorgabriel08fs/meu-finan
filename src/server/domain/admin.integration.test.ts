@@ -866,6 +866,21 @@ describe("deleting an account", () => {
     await m.db
       .insert(s.moodEntries)
       .values({ userId: rui, day: "2026-10-01", level: 2, note: "cansado" });
+    // A habit and its mark (sensitive: they go with the account).
+    const [habit] = await m.db
+      .insert(s.habits)
+      .values({
+        userId: rui,
+        name: "Treinar",
+        icon: "dumbbell",
+        color: "cat-6",
+        frequency: "daily",
+        startsOn: "2026-10-01",
+      })
+      .returning({ id: s.habits.id });
+    await m.db
+      .insert(s.habitChecks)
+      .values({ userId: rui, habitId: habit.id, day: "2026-10-01" });
     await m.db.insert(s.passkey).values({
       id: "passkey-rui",
       publicKey: "chave",
