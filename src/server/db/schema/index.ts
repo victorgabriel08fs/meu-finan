@@ -9,6 +9,7 @@ export * from "./enums";
 export * from "./flags";
 export * from "./habits";
 export * from "./mood";
+export * from "./personal-goals";
 export * from "./planning";
 export * from "./relations";
 export * from "./settings";

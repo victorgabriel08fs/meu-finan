@@ -318,6 +318,32 @@ describe("exporting all of one's data", () => {
     }
   });
 
+  it("leaves the personal goals and their steps out of the export", async () => {
+    const { personalGoals, personalGoalSteps } = m.schema;
+    const [goal] = await m.db
+      .insert(personalGoals)
+      .values({
+        userId: ANA.id,
+        name: "Meta secreta da Ana",
+        area: "personal",
+        startedOn: "2026-10-01",
+      })
+      .returning({ id: personalGoals.id });
+    await m.db.insert(personalGoalSteps).values({
+      userId: ANA.id,
+      goalId: goal.id,
+      title: "Etapa secreta",
+    });
+    try {
+      const text = JSON.stringify(await exportOf(ANA.id));
+      expect(text).not.toContain("Meta secreta da Ana");
+      expect(text).not.toContain("Etapa secreta");
+      expect(text).not.toContain("personal_goal");
+    } finally {
+      await m.db.delete(personalGoals).where(eq(personalGoals.userId, ANA.id));
+    }
+  });
+
   it("holds only the person's rows and, of a group, names and their part", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);
@@ -514,6 +540,33 @@ describe("deleting one's own account", () => {
       }
       return counts;
     };
+    // A personal goal tied to Bruno's own financial goal, with a step: the
+    // NO ACTION key to goals must not block deleting the account.
+    const [financial] = await m.db
+      .insert(m.schema.goals)
+      .values({
+        userId: BRUNO.id,
+        name: "Curso do Bruno",
+        icon: "graduation-cap",
+        color: "cat-7",
+        targetCents: 100_000,
+      })
+      .returning({ id: m.schema.goals.id });
+    const [personal] = await m.db
+      .insert(m.schema.personalGoals)
+      .values({
+        userId: BRUNO.id,
+        name: "Meta do Bruno",
+        area: "studies",
+        startedOn: "2026-10-01",
+        financialGoalId: financial.id,
+      })
+      .returning({ id: m.schema.personalGoals.id });
+    await m.db.insert(m.schema.personalGoalSteps).values({
+      userId: BRUNO.id,
+      goalId: personal.id,
+      title: "Etapa do Bruno",
+    });
     const anaBefore = await rowsOf(ANA.id);
     signedIn.current = BRUNO;
 
