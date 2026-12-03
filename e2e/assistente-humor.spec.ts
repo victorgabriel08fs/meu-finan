@@ -42,9 +42,8 @@ test.describe("Ana, com a flag", () => {
     await expect(
       page.getByRole("radio", { name: "Bem", exact: true }),
     ).toHaveAttribute("aria-checked", "true");
-    await expect(
-      page.getByRole("region", { name: "Seus gastos e o humor" }),
-    ).toBeVisible();
+    // "Padrões" takes the place of the spending card once there are patterns.
+    await expect(page.getByRole("region", { name: "Padrões" })).toBeVisible();
     await expect(today).toHaveCount(0);
 
     // A note, saved.
