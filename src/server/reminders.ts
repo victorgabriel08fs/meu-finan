@@ -12,7 +12,10 @@
 // The report carries counts only: no ids, names or amounts.
 import "server-only";
 import { periodViewHref, recapHref } from "@/components/reports/views";
-import { statementHref } from "@/components/transactions/statement-params";
+import {
+  pendingBillsHref,
+  statementHref,
+} from "@/components/transactions/statement-params";
 import { addDays, dayOfWeek } from "@/lib/finance";
 import type { ReminderEvent } from "@/lib/notifications/events";
 import {
@@ -118,16 +121,8 @@ function billsUrl(ctx: UserContext, items: readonly UpcomingItem[]): string {
   const [card] = cards;
   if (cards.size === 1 && card) return `/cartoes/${card}`;
   const first = items[0]?.dueOn ?? ctx.todayIso;
-  return statementHref(
-    {
-      month: periodMonthOf(ctx, first),
-      accountId: null,
-      categoryId: null,
-      tagId: null,
-      kind: null,
-      status: "pending",
-      q: "",
-    },
+  return pendingBillsHref(
+    periodMonthOf(ctx, first),
     periodMonthOf(ctx, ctx.todayIso),
   );
 }

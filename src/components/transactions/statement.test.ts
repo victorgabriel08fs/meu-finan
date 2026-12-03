@@ -18,6 +18,7 @@ import {
   filterOptionGroups,
   hasActiveFilters,
   parseStatementParams,
+  pendingBillsHref,
   statementCategoryIds,
   statementHref,
 } from "./statement-params";
@@ -216,6 +217,20 @@ describe("statementHref", () => {
         "2026-10",
       ),
     ).toBe("/extrato?mes=2026-09&tipo=transferencia&q=pix");
+  });
+});
+
+describe("pendingBillsHref", () => {
+  it("leaves the month out while the bills are in the current one", () => {
+    expect(pendingBillsHref("2026-12", "2026-12")).toBe(
+      "/extrato?status=pendente",
+    );
+  });
+
+  it("opens the next month when the first bill is there", () => {
+    expect(pendingBillsHref("2027-01", "2026-12")).toBe(
+      "/extrato?mes=2027-01&status=pendente",
+    );
   });
 });
 

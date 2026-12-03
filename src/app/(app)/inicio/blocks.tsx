@@ -71,6 +71,7 @@ import {
   MAX_QUERY_LENGTH,
   statementHref,
 } from "@/components/transactions/statement-params";
+import { pendingBillsHref } from "@/components/transactions/statement-params";
 import { monthLabel, shortDateLabel } from "@/lib/format/date";
 import type { HomeBlockId } from "@/lib/home/blocks";
 import { isBeforeFirstRecord, trimToFirstRecord } from "@/lib/reports/coverage";
@@ -256,6 +257,8 @@ async function UpcomingBillsBlock({ ctx, range }: HomeBlockProps) {
   const upcoming = nonBusiness
     ? await withNonBusinessDue(items, ctx.todayIso)
     : items;
+  // Near month end the first bill may be in the next month: open that one.
+  const first = upcoming.map((item) => item.dueOn).sort()[0] ?? ctx.todayIso;
   return (
     <section
       aria-labelledby="proximas-contas"
@@ -265,7 +268,14 @@ async function UpcomingBillsBlock({ ctx, range }: HomeBlockProps) {
         id="proximas-contas"
         title="Próximas contas"
         action={
-          <SectionLink href="/extrato?status=pendente">Ver todas</SectionLink>
+          <SectionLink
+            href={pendingBillsHref(
+              periodMonthOf(ctx, first),
+              periodMonthOf(ctx, ctx.todayIso),
+            )}
+          >
+            Ver todas
+          </SectionLink>
         }
         className={range.isCurrent ? undefined : "mb-0.5"}
       />

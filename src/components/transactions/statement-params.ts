@@ -137,6 +137,26 @@ export function statementHref(
 }
 
 /**
+ * The Extrato of the pending entries in `month` (the financial month of the
+ * first bill that is coming): near the end of a month the next bills are in
+ * the next one, and the plain `/extrato` would not show them.
+ */
+export function pendingBillsHref(month: string, currentMonth: string): string {
+  return statementHref(
+    {
+      month,
+      accountId: null,
+      categoryId: null,
+      tagId: null,
+      kind: null,
+      status: "pending",
+      q: "",
+    },
+    currentMonth,
+  );
+}
+
+/**
  * The category and its subcategories, at any depth (doc 02 §6.4: filtering
  * a parent category brings its children). Empty when `id` is not in the
  * list, so only the person's own categories ever reach the query.
