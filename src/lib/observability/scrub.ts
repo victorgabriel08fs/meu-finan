@@ -40,7 +40,7 @@ export const REMOVED = "[removido]";
 
 /** Keys whose value is never kept, at any depth. */
 export const SENSITIVE_KEY =
-  /e-?mail|password|senha|token|secret|cookie|authorization|description|descri|notes?|observa|amount|valor|cents|balance|saldo|body|mood|humor|level|nivel/i;
+  /e-?mail|password|senha|token|secret|cookie|authorization|description|descri|notes?|observa|amount|valor|cents|balance|saldo|body|mood|humor|level|nivel|habit|h[aá]bito|streak|sequ[eê]ncia|checks?/i;
 
 const MAX_DEPTH = 8;
 const ALLOWED_CONTEXTS = new Set([

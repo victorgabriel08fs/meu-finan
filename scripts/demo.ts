@@ -50,6 +50,8 @@ import {
   featureFlagOverrides,
   finAccounts,
   goals,
+  habitChecks,
+  habits,
   marketRates,
   moodEntries,
   notifications,
@@ -695,6 +697,7 @@ async function main(): Promise<void> {
     .origin;
   const inviteUrl = await seedPeople({ id: userId, name: "Ana" }, origin);
   await seedMood(ctx);
+  await seedHabits(ctx);
 
   // Tips -----------------------------------------------------------------------
   // Off for every account (Ana, Bruno, Dani and the pending invite) with --sem-dicas.
@@ -877,28 +880,152 @@ async function seedNotifications(
 }
 
 /**
- * Assistente (flag assistente_pessoal, on for Ana only): about 24 moods of
- * hers over the last 40 days, a few with a note, so "Seus gastos e o humor"
- * has a verdict. Today stays empty, so the Início shows the check-in.
+ * Moods of the Assistente for Ana (doc 02 §6.21), none for today (so the
+ * Início shows the check-in): about 60 of the last 75 days. Shaped so the
+ * patterns have something to show with the ledger above: good days around
+ * income (the 1st, the salary on the 7th, the freelance on the 28th, and the
+ * 2 days after each), bad days on the restaurant days (4, 11, 18 and 25).
  */
 async function seedMood(ctx: Awaited<ReturnType<typeof getUserContext>>) {
-  const levels = [
-    4, 2, 5, 3, 1, 4, 2, 4, 5, 3, 2, 4, 1, 5, 4, 3, 2, 4, 5, 2, 4, 3, 1, 4,
-  ];
   const notes = new Map([
-    [2, "Reunião difícil no trabalho"],
-    [9, "Caminhada no parque"],
-    [17, "Dormi mal"],
+    [3, "Reunião difícil no trabalho"],
+    [10, "Caminhada no parque"],
+    [19, "Dormi mal"],
   ]);
-  await db.insert(moodEntries).values(
-    levels.map((level, k) => ({
+  const good = new Set([1, 2, 3, 7, 8, 9, 28, 29, 30]);
+  const bad = new Set([4, 11, 18, 25]);
+  const rest = [3, 4, 3, 2, 3];
+  const rows = [];
+  for (let offset = 1; offset <= 75; offset++) {
+    const date = addDays(ctx.today, -offset);
+    const special = good.has(date.day) || bad.has(date.day);
+    if (!special && offset % 6 === 5) continue;
+    const level = good.has(date.day)
+      ? offset % 2 === 0
+        ? 5
+        : 4
+      : bad.has(date.day)
+        ? offset % 3 === 0
+          ? 1
+          : 2
+        : rest[offset % rest.length];
+    rows.push({
       userId: ctx.userId,
-      // Days 1, 2, 3, 5, 6, 7, 9… before today: 3 of every 4 days.
-      day: iso(addDays(ctx.today, -(k + 1 + Math.floor(k / 3)))),
+      day: iso(date),
       level,
-      note: notes.get(k) ?? null,
-    })),
+      note: notes.get(offset) ?? null,
+    });
+  }
+  await db.insert(moodEntries).values(rows);
+}
+
+/**
+ * Habits of the Assistente for Ana, started 40 days ago: "Beber água" every
+ * day (done today), "Treinar" 3 times a week on her good days (not today, the
+ * week still open), "Ler" on weekdays (pending today on a weekday) and an
+ * archived "Meditar antigo" with a few marks.
+ */
+async function seedHabits(ctx: Awaited<ReturnType<typeof getUserContext>>) {
+  const startsOn = iso(addDays(ctx.today, -40));
+  const moods = await db
+    .select({ day: moodEntries.day, level: moodEntries.level })
+    .from(moodEntries)
+    .where(eq(moodEntries.userId, ctx.userId));
+  const goodDays = new Set(
+    moods.filter((mood) => mood.level >= 4).map((mood) => mood.day),
   );
+  const created = await db
+    .insert(habits)
+    .values(
+      [
+        {
+          name: "Beber água",
+          icon: "droplet",
+          color: "cat-1" as const,
+          frequency: "daily" as const,
+          weekdays: null,
+          timesPerWeek: null,
+          sortOrder: 0,
+          archivedAt: null,
+        },
+        {
+          name: "Treinar",
+          icon: "dumbbell",
+          color: "cat-6" as const,
+          frequency: "weekly" as const,
+          weekdays: null,
+          timesPerWeek: 3,
+          sortOrder: 1,
+          archivedAt: null,
+        },
+        {
+          name: "Ler",
+          icon: "book-open",
+          color: "cat-7" as const,
+          frequency: "weekdays" as const,
+          weekdays: 0b0111110,
+          timesPerWeek: null,
+          sortOrder: 2,
+          archivedAt: null,
+        },
+        {
+          name: "Meditar antigo",
+          icon: "wind",
+          color: "cat-3" as const,
+          frequency: "daily" as const,
+          weekdays: null,
+          timesPerWeek: null,
+          sortOrder: 3,
+          archivedAt: addDays(ctx.today, -15),
+        },
+      ].map(({ archivedAt, ...habit }) => ({
+        ...habit,
+        userId: ctx.userId,
+        startsOn,
+        archivedAt: archivedAt
+          ? new Date(`${iso(archivedAt)}T12:00:00Z`)
+          : null,
+      })),
+    )
+    .returning({ id: habits.id, name: habits.name });
+  const idOf = (name: string) =>
+    created.find((habit) => habit.name === name)?.id ?? "";
+  const checks: { userId: string; habitId: string; day: string }[] = [];
+  const mark = (name: string, offset: number) =>
+    checks.push({
+      userId: ctx.userId,
+      habitId: idOf(name),
+      day: iso(addDays(ctx.today, -offset)),
+    });
+  const mondayOffset = (dayOfWeek(ctx.today) + 6) % 7;
+  const weekMarks = new Map<number, number>();
+  for (let offset = 0; offset <= 40; offset++) {
+    const date = addDays(ctx.today, -offset);
+    // About 6 of every 7 days, today included.
+    if (offset % 7 !== 3) mark("Beber água", offset);
+    // Treinar: up to 3 good days a week; at most 1 so far this week.
+    const week = Math.floor((offset - mondayOffset + 6) / 7);
+    const done = weekMarks.get(week) ?? 0;
+    const limit = offset <= mondayOffset ? 1 : 3;
+    if (offset > 0 && done < limit && goodDays.has(iso(date))) {
+      mark("Treinar", offset);
+      weekMarks.set(week, done + 1);
+    }
+    // Ler: the last weekdays in a row, a few gaps before.
+    const weekday = dayOfWeek(date);
+    if (
+      offset > 0 &&
+      weekday >= 1 &&
+      weekday <= 5 &&
+      (offset < 9 || offset % 4 !== 0)
+    ) {
+      mark("Ler", offset);
+    }
+    if (offset >= 20 && offset <= 30 && offset % 2 === 0) {
+      mark("Meditar antigo", offset);
+    }
+  }
+  await db.insert(habitChecks).values(checks);
 }
 
 /**

@@ -24,13 +24,19 @@ export function MoodBar({ share, index }: { share: number; index: number }) {
       <m.span
         className="block h-full origin-left rounded-chip bg-primary"
         style={{ width: `${width}%` }}
-        initial={reduce ? false : { scaleX: 0 }}
+        // The same first frame on the server and the client; with reduced
+        // motion the bar is full at once.
+        initial={{ scaleX: 0 }}
         animate={{ scaleX: 1 }}
-        transition={{
-          duration: BAR_GROW_MS / 1000,
-          ease: EASE_ENTER,
-          delay: staggerDelay(index, BAR_STAGGER_MS, 5),
-        }}
+        transition={
+          reduce
+            ? { duration: 0 }
+            : {
+                duration: BAR_GROW_MS / 1000,
+                ease: EASE_ENTER,
+                delay: staggerDelay(index, BAR_STAGGER_MS, 5),
+              }
+        }
       />
     </span>
   );

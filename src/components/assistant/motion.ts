@@ -50,3 +50,36 @@ export const ROW_HIGHLIGHT_MS = 1200;
 export function staggerDelay(index: number, stepMs: number, max: number) {
   return (Math.min(index, max) * stepMs) / 1000;
 }
+
+/** Marking a habit: the disc grows (POP_SPRING), then the check is drawn. */
+export const CHECK_FILL_MS = 220;
+export const CHECK_DRAW_MS = 240;
+export const CHECK_DRAW_DELAY_MS = 60;
+/** Unmarking: disc and check shrink. */
+export const CHECK_UNDO_MS = 160;
+/** The week ring grows from 0 on first view (doc 02 §3.8), then follows. */
+export const RING_GROW_MS = 600;
+export const RING_CHANGE_MS = 360;
+/** The streak's number rolls: the old one leaves up, the new one enters. */
+export const COUNTER_TICK_MS = 240;
+export const COUNTER_RISE_PX = 8;
+/** "Tudo feito hoje.": one pulse, as the mood's thanks. */
+export const ALL_DONE_PULSE_MS = CHECK_IN_RING_MS;
+/** Início's habits: their block eases down to the thanks' height. */
+export const THANKS_SHRINK_MS = 240;
+/** Calendar of the detail: each week a little after the previous one. */
+export const CALENDAR_STAGGER_MS = 30;
+
+/** Mood patterns: fade with a 12px rise as they scroll in, staggered. */
+export const INSIGHT_RISE_PX = 12;
+export const INSIGHT_ENTER_MS = 320;
+export const INSIGHT_STAGGER_MS = 80;
+export const INSIGHT_STAGGER_MAX = 8;
+
+/** strokeDashoffset of an arc `length` long showing `progress` (0..1). */
+export function ringDashOffset(length: number, progress: number): number {
+  const clamped = Number.isFinite(progress)
+    ? Math.min(Math.max(progress, 0), 1)
+    : 0;
+  return length * (1 - clamped);
+}

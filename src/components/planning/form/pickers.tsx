@@ -153,8 +153,14 @@ type IconPickerProps = {
   labelledBy: string;
   /** Spoken names of the icons ("Casa", "Avião"…). */
   names: Readonly<Record<string, string>>;
+  /** Draws a preview (default: CategoryIcon); habits use their own icons. */
+  renderIcon?: (icon: string, color: string) => ReactNode;
   className?: string;
 };
+
+const categoryPreview = (icon: string, color: string) => (
+  <CategoryIcon icon={icon} color={color} size="md" />
+);
 
 /** Icon allow-list as a grid of 44px choices (doc 02 §5.6 icons). */
 export function IconPicker({
@@ -164,6 +170,7 @@ export function IconPicker({
   color,
   labelledBy,
   names,
+  renderIcon = categoryPreview,
   className,
 }: IconPickerProps) {
   const { onKeyDown, bind } = useRovingRadios(icons, value, onChange);
@@ -194,11 +201,7 @@ export function IconPicker({
               selected && "shadow-[0_0_0_2px_var(--primary)]",
             )}
           >
-            <CategoryIcon
-              icon={icon}
-              color={selected ? color : "neutral"}
-              size="md"
-            />
+            {renderIcon(icon, selected ? color : "neutral")}
           </button>
         );
       })}

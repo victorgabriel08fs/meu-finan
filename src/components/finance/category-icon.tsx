@@ -139,7 +139,7 @@ export type CategoryColor =
   | "transfer";
 
 // Full class names so Tailwind finds them in the source.
-const FILLED: Record<CategoryColor, string> = {
+export const CATEGORY_FILL_CLASSES: Record<CategoryColor, string> = {
   "cat-1": "bg-cat-1-bg text-cat-1-fg",
   "cat-2": "bg-cat-2-bg text-cat-2-fg",
   "cat-3": "bg-cat-3-bg text-cat-3-fg",
@@ -165,7 +165,9 @@ const DASHED: Record<CategoryColor, string> = {
   transfer: "border-cat-transfer-fg text-cat-transfer-fg",
 };
 
-const SIZES = {
+const FILLED = CATEGORY_FILL_CLASSES;
+
+export const CATEGORY_ICON_SIZES = {
   sm: { box: "size-7", glyph: "size-4", stroke: 2 },
   md: {
     box: "size-(--row-icon)",
@@ -189,7 +191,7 @@ type CategoryIconProps = {
   /** `cat-1`…`cat-8`, `neutral` or `transfer`; unknown values render neutral. */
   color: string;
   /** sm 28px (chips) · md 40px (lists) · lg 56px. */
-  size?: keyof typeof SIZES;
+  size?: keyof typeof CATEGORY_ICON_SIZES;
   /** Dashed outline instead of a fill: pending / scheduled entries (§5.7). */
   dashed?: boolean;
   /** Rounded square (14px) instead of a circle, for accounts (§5.6). */
@@ -208,7 +210,7 @@ export function CategoryIcon({
 }: CategoryIconProps) {
   const Icon = isCategoryIconName(icon) ? CATEGORY_ICONS[icon] : Circle;
   const tone = isCategoryColor(color) ? color : "neutral";
-  const metrics = SIZES[size];
+  const metrics = CATEGORY_ICON_SIZES[size];
 
   return (
     <span

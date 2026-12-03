@@ -93,6 +93,9 @@ export const EXPORTED_USER_TABLES = [
 export const NOT_EXPORTED_USER_TABLES: Record<string, string> = {
   access_links:
     "Links de convite e redefinição: só guardam segredos (seletor e hash) e datas.",
+  habit_checks: "Marcações dos hábitos: idem.",
+  habits:
+    "Hábitos: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
   mood_entries:
     "Humor: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
 };

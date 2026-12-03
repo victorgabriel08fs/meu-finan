@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { isMoodCheckInTime } from "../src/lib/mood/levels";
 import { expectNoA11yViolations } from "./axe";
 import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
 import { chooseTheme } from "./theme";
@@ -7,6 +8,14 @@ import { chooseTheme } from "./theme";
 // the flag on for Ana only and gives her about 24 moods over the last 40
 // days, none for today: her Início shows the check-in. Bruno has no flag: the
 // area does not exist for him.
+
+/**
+ * Whether the server shows the Início check-in now: from 14h in Ana's time
+ * zone (the demo's default, São Paulo). Same rule as `isMoodCheckInTime`.
+ */
+function checkInTime(): boolean {
+  return isMoodCheckInTime(Date.now(), "America/Sao_Paulo");
+}
 
 /** The history rows fade in one after the other; axe reads the colour mid-fade. */
 async function settleRows(page: Page) {
@@ -21,17 +30,32 @@ test.describe("Ana, com a flag", () => {
   }) => {
     await page.goto("/inicio");
     const card = page.getByRole("region", { name: "Como você está hoje?" });
-    await expect(card).toBeVisible({ timeout: 30_000 });
-    await expectNoA11yViolations(page);
+    if (checkInTime()) {
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expectNoA11yViolations(page);
 
-    // One tap saves it; the card thanks her and goes away.
-    await expect(async () => {
-      await card.getByRole("radio", { name: "Bem", exact: true }).click();
-      await expect(page.getByText("Humor de hoje salvo.")).toBeVisible({
-        timeout: 3_000,
-      });
-    }).toPass({ timeout: 20_000 });
-    await expect(card).toBeHidden({ timeout: 10_000 });
+      // One tap saves it; the card thanks her and goes away.
+      await expect(async () => {
+        await card.getByRole("radio", { name: "Bem", exact: true }).click();
+        await expect(page.getByText("Humor de hoje salvo.")).toBeVisible({
+          timeout: 3_000,
+        });
+      }).toPass({ timeout: 20_000 });
+      await expect(card).toBeHidden({ timeout: 10_000 });
+    } else {
+      // Before 14h the Início does not ask; the Assistente takes it.
+      await page.waitForLoadState("networkidle");
+      await expect(card).toHaveCount(0);
+      await page.goto("/assistente");
+      const conteudo = page.locator("#conteudo");
+      await expect(async () => {
+        await conteudo.getByRole("radio", { name: "Bem", exact: true }).click();
+        await conteudo.getByRole("button", { name: "Salvar" }).click();
+        await expect(page.getByText("Humor de hoje salvo.")).toBeVisible({
+          timeout: 3_000,
+        });
+      }).toPass({ timeout: 30_000 });
+    }
 
     // The Assistente shows it picked.
     await page.goto("/assistente");
@@ -42,9 +66,8 @@ test.describe("Ana, com a flag", () => {
     await expect(
       page.getByRole("radio", { name: "Bem", exact: true }),
     ).toHaveAttribute("aria-checked", "true");
-    await expect(
-      page.getByRole("region", { name: "Seus gastos e o humor" }),
-    ).toBeVisible();
+    // "Padrões" takes the place of the spending card once there are patterns.
+    await expect(page.getByRole("region", { name: "Padrões" })).toBeVisible();
     await expect(today).toHaveCount(0);
 
     // A note, saved.
