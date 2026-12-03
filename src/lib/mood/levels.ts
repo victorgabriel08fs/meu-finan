@@ -40,3 +40,13 @@ export function normalizeMoodNote(
   const normalized = (note ?? "").replace(/\s+/g, " ").trim();
   return normalized === "" ? null : normalized;
 }
+
+const averageFormat = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** An average mood with one decimal: 4.06 → "4,1". */
+export function formatMoodAverage(value: number): string {
+  return averageFormat.format(value);
+}
