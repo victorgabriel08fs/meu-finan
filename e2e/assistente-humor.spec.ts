@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { isMoodCheckInTime } from "../src/lib/mood/levels";
 import { expectNoA11yViolations } from "./axe";
-import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
+import { BRUNO_STATE } from "./demo";
 import { chooseTheme } from "./theme";
 
 // Assistente, humor (doc 02 §6.21), behind assistente_pessoal. The demo turns
@@ -146,16 +146,10 @@ test.describe("Ana, com a flag", () => {
 });
 
 test.describe("Bruno, sem a flag", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: BRUNO_STATE });
   test.setTimeout(120_000);
 
   test("a área não existe: 404 e nenhum link", async ({ page }) => {
-    await page.goto("/entrar");
-    await page.getByLabel("E-mail").fill(BRUNO_EMAIL);
-    await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
-    await page.getByRole("button", { name: "Entrar com senha" }).click();
-    await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
-
     await expect(
       page.getByRole("region", { name: "Como você está hoje?" }),
     ).toHaveCount(0);

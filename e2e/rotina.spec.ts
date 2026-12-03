@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
-import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
+import { BRUNO_STATE } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
 import { chooseTheme } from "./theme";
 
@@ -283,17 +283,12 @@ test("sem problemas de acessibilidade, no escuro e no claro", async ({
 });
 
 test.describe("sem ser administrador", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: BRUNO_STATE });
 
   test("Bruno recebe 404 em /admin/rotina e não vê a entrada em Ajustes", async ({
     page,
   }) => {
     test.setTimeout(120_000);
-    await page.goto("/entrar");
-    await page.getByLabel("E-mail").fill(BRUNO_EMAIL);
-    await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
-    await page.getByRole("button", { name: "Entrar com senha" }).click();
-    await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
 
     await page.goto("/admin/rotina");
     await expect(
