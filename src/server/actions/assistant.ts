@@ -5,13 +5,11 @@ import { z } from "zod";
 import { MOOD_NOTE_MAX } from "@/lib/mood/levels";
 import { getUserContext } from "@/server/domain/context";
 import { deleteMoodEntry, saveMoodEntry } from "@/server/domain/mood";
-import { flaggedAction } from "@/server/safe-action";
+import { assistantAction } from "./assistant-action";
 import { isoDate } from "./schemas";
 
 // Assistente (flag `assistente_pessoal`, doc 02 §6.21). The day is the key of
 // the person's own entry: the session gives whose.
-const ASSISTANT_OFF = "O Assistente não está disponível.";
-const assistantAction = flaggedAction("assistente_pessoal", ASSISTANT_OFF);
 
 /** Creates or replaces the mood of a day (also the toast's "Desfazer"). */
 export const saveMoodAction = assistantAction
