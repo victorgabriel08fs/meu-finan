@@ -697,3 +697,85 @@ export async function dailySpending(
     };
   });
 }
+
+/**
+ * Paid income per day from `start` to `end` (inclusive), in cents (> 0).
+ * Transfers and adjustments are other kinds and stay out. Mood patterns.
+ */
+export async function paidIncomeByDay(
+  ctx: UserContext,
+  start: string,
+  end: string,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({
+      day: transactions.occurredOn,
+      cents: sql<number>`coalesce(sum(${transactions.amountCents}), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        isNull(transactions.deletedAt),
+        eq(transactions.kind, "income"),
+        eq(transactions.status, "paid"),
+        between(transactions.occurredOn, start, end),
+      ),
+    )
+    .groupBy(transactions.occurredOn);
+  return new Map(
+    rows
+      .filter((row) => row.cents > 0)
+      .map((row): [string, number] => [row.day, row.cents]),
+  );
+}
+
+/**
+ * Paid expenses per main category (subcategories rolled into their parent)
+ * and day, from `start` to `end` (inclusive), as `expensesByDay` counts them
+ * (card purchases on their purchase date). Uncategorized expenses stay out.
+ */
+export async function paidExpensesByMainCategoryDay(
+  ctx: UserContext,
+  start: string,
+  end: string,
+): Promise<Map<string, Map<string, number>>> {
+  const rows = await db
+    .select({
+      categoryId: sql<string>`coalesce(${categories.parentId}, ${categories.id})`,
+      day: transactions.occurredOn,
+      cents:
+        sql<number>`coalesce(-sum(${transactions.amountCents}), 0)`.mapWith(
+          Number,
+        ),
+    })
+    .from(transactions)
+    .leftJoin(
+      categories,
+      and(
+        eq(categories.id, transactions.categoryId),
+        eq(categories.userId, ctx.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        isNull(transactions.deletedAt),
+        eq(transactions.kind, "expense"),
+        eq(transactions.status, "paid"),
+        between(transactions.occurredOn, start, end),
+        sql`${categories.id} is not null`,
+      ),
+    )
+    .groupBy(sql`1`, sql`2`);
+  const byCategory = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    if (row.cents <= 0) continue;
+    const days = byCategory.get(row.categoryId) ?? new Map<string, number>();
+    days.set(row.day, row.cents);
+    byCategory.set(row.categoryId, days);
+  }
+  return byCategory;
+}
