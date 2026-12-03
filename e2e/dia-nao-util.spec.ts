@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
+import { condominioMonth } from "./demo";
 import { BIG_TEXT, clippedValues, expectNoHorizontalScroll } from "./layout";
 import { chooseTheme } from "./theme";
 
@@ -68,7 +69,7 @@ test("Início: Próximas contas mostra a nota do Condomínio, sem valores e sem 
 test("Extrato: a linha do Condomínio tem a nota, o nome acessível a anuncia e o detalhe explica", async ({
   page,
 }) => {
-  await page.goto("/extrato?status=pendente");
+  await page.goto(`/extrato?mes=${condominioMonth()}&status=pendente`);
   await settle(page);
   const link = condominioButton(page);
   await expect(link).toBeVisible({ timeout: 30_000 });
@@ -103,7 +104,10 @@ test("a nota passa para baixo da linha toda a 360 px com texto a 200%, sem rolar
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const path of ["/inicio", "/extrato?status=pendente"]) {
+  for (const path of [
+    "/inicio",
+    `/extrato?mes=${condominioMonth()}&status=pendente`,
+  ]) {
     await page.goto(path);
     await settle(page);
     await page.addStyleTag({ content: BIG_TEXT });
@@ -145,7 +149,10 @@ test("Início e Extrato com a nota, sem problemas de acessibilidade, no escuro e
       ["light", "Claro"],
     ] as const) {
       await chooseTheme(page, name);
-      for (const path of ["/inicio", "/extrato?status=pendente"]) {
+      for (const path of [
+        "/inicio",
+        `/extrato?mes=${condominioMonth()}&status=pendente`,
+      ]) {
         await page.goto(path);
         await settle(page);
         await expect(visibleHints(page).first()).toBeVisible({
@@ -211,7 +218,7 @@ test("com a flag desligada para Ana, a nota some do Início, do Extrato e do det
       0,
     );
 
-    await page.goto("/extrato?status=pendente");
+    await page.goto(`/extrato?mes=${condominioMonth()}&status=pendente`);
     await settle(page);
     const row = condominioButton(page);
     await expect(row).toBeVisible({ timeout: 30_000 });

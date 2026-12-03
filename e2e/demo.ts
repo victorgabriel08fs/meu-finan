@@ -1,4 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { condominioMonth as monthOf } from "../scripts/demo-dates";
+import { parse } from "../src/lib/finance";
 
 // Demo credentials created by `npm run demo` (local database only), and the
 // session the setup project saves for the other tests.
@@ -80,4 +82,16 @@ export async function markRecapSeen(page: Page): Promise<void> {
     const { user } = await response.json();
     localStorage.setItem(`meu-finan:retrospectiva-vista:${user.id}`, "9999-12");
   });
+}
+
+/**
+ * `YYYY-MM` of the month the demo's pending Condomínio falls in. Near the end
+ * of a month the next Saturday is already in the next one, and the Extrato
+ * lists one month at a time. "Today" is the one in São Paulo, like the demo's.
+ */
+export function condominioMonth(): string {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+  });
+  return monthOf(parse(today));
 }

@@ -97,6 +97,7 @@ import {
   accessLinkUrl,
   createAccessToken,
 } from "../src/server/security/access-token";
+import { condominioDate } from "./demo-dates";
 
 const ENV_FILE = ".env.local";
 const DEMO_EMAIL = "demo@meu-finan.local";
@@ -582,8 +583,8 @@ async function main(): Promise<void> {
 
   // A bill due next Saturday (1 to 7 days ahead): the non-business day note
   // of the Início, the Extrato and the detail (the flag is on for Ana).
-  const saturday = addDays(today, (6 - dayOfWeek(today) + 7) % 7 || 7);
-  await expense("Condomínio", "Moradia", 68_000, saturday);
+  // (condominioDate: e2e/demo.ts finds the Extrato month of it again.)
+  await expense("Condomínio", "Moradia", 68_000, condominioDate(today));
 
   // Card invoices paid on their due date (the current one stays open).
   for (const invoice of await listInvoices(ctx, card)) {
