@@ -195,4 +195,23 @@ describe("sensitive keys", () => {
       route: "/a",
     });
   });
+
+  it("removes habit names and streaks", () => {
+    const out = scrubEvent({
+      tags: {
+        habit: "Treinar",
+        habitName: "x",
+        streak: 5,
+        sequencia: 3,
+        route: "/a",
+      },
+    });
+    expect(out.tags).toEqual({
+      habit: "[removido]",
+      habitName: "[removido]",
+      streak: "[removido]",
+      sequencia: "[removido]",
+      route: "/a",
+    });
+  });
 });
