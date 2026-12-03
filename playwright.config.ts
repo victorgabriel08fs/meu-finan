@@ -45,6 +45,9 @@ export default defineConfig({
       // accounts.google.com).
       GOOGLE_CLIENT_ID: "123456789-e2e.apps.googleusercontent.com",
       GOOGLE_CLIENT_SECRET: "e2e-fake-google-client-secret",
+      // Idle lock after 20 s (it only shortens the chosen time). Only Lia has
+      // bloqueio_inatividade on, so no other spec feels it.
+      IDLE_LOCK_SECONDS: "20",
     },
   },
 });
