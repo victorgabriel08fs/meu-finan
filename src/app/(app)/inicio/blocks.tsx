@@ -69,9 +69,9 @@ import {
 import { SharedBlock } from "@/components/sharing/shared-block";
 import {
   MAX_QUERY_LENGTH,
+  pendingBillsHref,
   statementHref,
 } from "@/components/transactions/statement-params";
-import { pendingBillsHref } from "@/components/transactions/statement-params";
 import { monthLabel, shortDateLabel } from "@/lib/format/date";
 import type { HomeBlockId } from "@/lib/home/blocks";
 import { isBeforeFirstRecord, trimToFirstRecord } from "@/lib/reports/coverage";

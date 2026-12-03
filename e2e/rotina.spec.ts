@@ -116,9 +116,16 @@ test("Rodar agora cria a execução, aberta, em português, e ela fica depois de
   await expect(runNowButton(page)).toHaveAttribute("aria-busy", "true");
   await expect(page.getByText("Rodando a rotina.")).toBeVisible();
 
-  await expect(page.getByText(ANSWER).first()).toBeVisible({
-    timeout: 270_000,
-  });
+  const startedAt = Date.now();
+  try {
+    await expect(page.getByText(ANSWER).first()).toBeVisible({
+      timeout: 270_000,
+    });
+  } catch (error) {
+    // Tells a slow job (external calls waiting on the network) from a broken one.
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
+    throw new Error(`A rotina não respondeu em ${seconds} s: ${String(error)}`);
+  }
   // The focus comes back to the button that was disabled meanwhile.
   await expect(runNowButton(page)).toBeFocused();
 
