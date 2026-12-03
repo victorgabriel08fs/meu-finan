@@ -101,7 +101,7 @@ A tarefa foi entregue em 14/11/2026 (ver "Entregue"). Fica para depois:
 - **"Visto" entre aparelhos**: hoje fica no aparelho, por pessoa; sincronizar pede coluna em `user_settings` e migração.
 - **Retrospectiva do ano**, comparação de receitas e caixinha compartilhada no "Guardar a sobra" (ADR-13).
 - **Assinaturas e parcelas** de meses antigos: só no último mês fechado, como no Fechamento.
-- **Teste de componente do convite e do player** (sem jsdom no projeto): a regra do "visto" está em `model.test.ts` e o player no e2e; o convite do Início (dias 1 a 7) não tem e2e, porque a data do servidor não é simulável.
+- **Teste de componente do convite e do player** (sem jsdom no projeto): a regra do "visto" está em `model.test.ts` e o player no e2e; o convite do Início (dias 1 a 7) não tem e2e, porque a data do servidor não é simulável: o setup do e2e marca a retrospectiva como vista (`markRecapSeen`) para que ele não cubra o Início nesses dias.
 - **Feature flag**: entrou sem flag (só leitura).
 
 ## 20. Fechamento do mês: o que ficou de fora
@@ -187,6 +187,7 @@ Mesclar, ordenar, arquivar com mover e o detalhe da categoria estão em **Entreg
 - O detalhe de uma categoria com id inválido ou que não é da pessoa responde 200 com a tela "Categoria não encontrada", não 404 (a rota é dinâmica dentro de `<Suspense>`, e o status sai antes de o servidor saber).
 - A 200% de texto em 360 px, o botão destrutivo das folhas de arquivar e de mesclar fica logo abaixo da dobra: é alcançável rolando (a folha inteira rola, `flowFooter`), mas pede um gesto.
 - O e2e "lança uma despesa pelo +" (`e2e/smoke.spec.ts`) falhou uma vez por tempo sob carga e passou ao repetir: observar se volta a falhar.
+- **E2e estáveis** (03/12/2026): falhas que dependiam do dia (convite da retrospectiva nos dias 1 a 7, nome do mês fixo, Condomínio no mês seguinte, avisos do job às segundas e no início do período) e de estado deixado por outro teste (bloco de gasto por dia, 429 de login) foram corrigidas na causa; "Ver todas" das Próximas contas abre o mês da primeira conta. Ficam para observar: `e2e/rotina.spec.ts` ("Rodar agora") falhou uma vez sem trace, a mensagem agora traz os segundos esperados (se for a rede, `JOBS_EXTERNAL=off` só no `playwright.config.ts`); e a virada da meia-noite (BRT) durante a suíte, que muda o "hoje" em relação ao do demo (humor, hábitos, sino).
 
 ## 6. Caixinha: o que ficou de fora
 
