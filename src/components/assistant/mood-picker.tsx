@@ -113,7 +113,9 @@ export function MoodPicker({
               <m.span
                 aria-hidden="true"
                 layoutId={reduce ? undefined : pillId}
-                initial={reduce ? { opacity: 0 } : false}
+                // Only a pick made here fades in: the server render never depends on
+                // the reduced-motion preference (no hydration mismatch).
+                initial={reduce && picked === level ? { opacity: 0 } : false}
                 animate={{ opacity: 1 }}
                 transition={
                   reduce

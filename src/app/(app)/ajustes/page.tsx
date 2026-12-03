@@ -221,7 +221,7 @@ async function Settings() {
             <InsetListItem
               icon={<Sprout />}
               label="Assistente"
-              description="Humor e como ele mexe nos gastos"
+              description="Humor e hábitos"
               href="/assistente"
             />
           </InsetList>

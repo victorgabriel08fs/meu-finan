@@ -1,0 +1,128 @@
+/**
+ * The sentences of the mood patterns (src/lib/finance/mood-patterns.ts) in
+ * pt-BR, always cautious ("parece", "costuma") and never causal. Amounts come
+ * out as parts, so the UI renders them with <Money> and the discreet mode
+ * hides them. Pure.
+ */
+import type { MoodPattern } from "@/lib/finance/mood-patterns";
+import { formatMoodAverage } from "./levels";
+
+export type PatternPart = string | { money: number } | { mood: number };
+
+export const PATTERNS_FOOTNOTE =
+  "Padrões dos seus registros nos últimos 90 dias. Mostram o que anda junto, não o que causa o quê.";
+export const PATTERNS_EMPTY_TITLE = "Ainda sem padrões claros";
+export const PATTERNS_EMPTY_TEXT =
+  "Com mais dias de humor registrados, os padrões aparecem aqui. Só mostramos o que se repete.";
+
+/**
+ * Above this ratio (200% more) a percentage alarms more than it informs: the
+ * sentence shows the two amounts only, as when the smaller one is 0.
+ */
+export const PATTERN_PERCENT_MAX = 2;
+
+const percentFormat = new Intl.NumberFormat("pt-BR", {
+  style: "percent",
+  maximumFractionDigits: 0,
+});
+
+/** A ratio as a whole percentage: 0.234 → "23%". */
+export function wholePercent(ratio: number): string {
+  return percentFormat.format(ratio);
+}
+
+const WEEKDAY_PLURAL = [
+  "aos domingos",
+  "às segundas",
+  "às terças",
+  "às quartas",
+  "às quintas",
+  "às sextas",
+  "aos sábados",
+];
+
+/** "às segundas", "aos sábados". */
+export function weekdayPlural(weekday: number): string {
+  return WEEKDAY_PLURAL[weekday] ?? "";
+}
+
+/** "R$ 142 por dia, contra R$ 115 nos dias bons." · "…; nos dias bons, quase nada." */
+function comparison(more: number, less: number, other: string): PatternPart[] {
+  if (less === 0) return [{ money: more }, ` por dia; ${other}, quase nada.`];
+  return [{ money: more }, " por dia, contra ", { money: less }, ` ${other}.`];
+}
+
+/** The sentence of a pattern, as text and values to format. */
+export function patternParts(
+  pattern: MoodPattern,
+  categoryName?: string,
+): PatternPart[] {
+  switch (pattern.kind) {
+    case "spending_mood": {
+      const onLow = pattern.direction === "more_on_low";
+      const [more, less] = onLow
+        ? [pattern.lowAverageCents, pattern.highAverageCents]
+        : [pattern.highAverageCents, pattern.lowAverageCents];
+      const where = onLow ? "nos dias ruins" : "nos dias bons";
+      const other = onLow ? "nos dias bons" : "nos dias ruins";
+      const how =
+        pattern.ratio === null || pattern.ratio > PATTERN_PERCENT_MAX
+          ? `Nos últimos 90 dias, você parece gastar mais ${where}: `
+          : `Nos últimos 90 dias, você parece gastar ${wholePercent(pattern.ratio)} mais ${where}: `;
+      return [how, ...comparison(more, less, other)];
+    }
+    case "category_mood": {
+      const onLow = pattern.direction === "more_on_low";
+      const [more, less] = onLow
+        ? [pattern.lowAverageCents, pattern.highAverageCents]
+        : [pattern.highAverageCents, pattern.lowAverageCents];
+      const where = onLow ? "nos dias ruins" : "nos dias bons";
+      const other = onLow ? "nos dias bons" : "nos dias ruins";
+      return [
+        `${categoryName ?? "Uma categoria"} parece subir ${where}: `,
+        ...comparison(more, less, other),
+      ];
+    }
+    case "income_days_mood":
+      return [
+        `Nos dias em que entra dinheiro e nos 2 seguintes, seu humor médio parece mais ${pattern.direction === "higher" ? "alto" : "baixo"}: `,
+        { mood: pattern.withAverage },
+        ", contra ",
+        { mood: pattern.withoutAverage },
+        " nos outros dias.",
+      ];
+    case "income_weeks_mood":
+      return [
+        "Nas semanas com receita, seu humor médio fica em ",
+        { mood: pattern.withAverage },
+        "; nas outras, ",
+        { mood: pattern.withoutAverage },
+        ".",
+      ];
+    case "weekday_mood":
+      return [
+        `Seu humor costuma ficar mais ${pattern.direction === "higher" ? "alto" : "baixo"} ${weekdayPlural(pattern.weekday)}: `,
+        { mood: pattern.withAverage },
+        ", contra ",
+        { mood: pattern.withoutAverage },
+        " nos outros dias.",
+      ];
+  }
+}
+
+/** The sentence as plain text, money formatted by `formatMoney` (tests, labels). */
+export function patternText(
+  pattern: MoodPattern,
+  formatMoney: (cents: number) => string,
+  categoryName?: string,
+): string {
+  return patternParts(pattern, categoryName)
+    .map((part) =>
+      typeof part === "string"
+        ? part
+        : "money" in part
+          ? formatMoney(part.money)
+          : formatMoodAverage(part.mood),
+    )
+    .join("");
+}

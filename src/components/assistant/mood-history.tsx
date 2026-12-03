@@ -59,13 +59,11 @@ export function MoodHistory({
           return (
             <m.li
               key={item.day}
-              initial={
-                reduce ? { opacity: 0 } : { opacity: 0, y: LIST_RISE_PX }
-              }
+              initial={{ opacity: 0, y: LIST_RISE_PX }}
               animate={{ opacity: 1, y: 0 }}
               transition={
                 reduce
-                  ? { duration: REDUCED_FADE_MS / 1000 }
+                  ? { duration: REDUCED_FADE_MS / 1000, y: { duration: 0 } }
                   : {
                       duration: LIST_ENTER_MS / 1000,
                       ease: EASE_ENTER,
