@@ -712,6 +712,33 @@ create table mood_entries (            -- humor do dia (um por pessoa e dia); fo
   primary key (user_id, day)
 );
 
+create table habits (                  -- hábitos (flag assistente_pessoal); fora do export por ora
+  id            uuid primary key,
+  user_id       text not null references "user"(id) on delete cascade,
+  name          text not null check (char_length(name) between 1 and 40),
+  icon          text not null,         -- lista fixa de ícones (src/lib/habits/rules.ts)
+  color         text not null check (color in ('cat-1','cat-2','cat-3','cat-4','cat-5','cat-6','cat-7','cat-8')),
+  frequency     text not null check (frequency in ('daily','weekdays','weekly')),
+  weekdays      smallint,              -- máscara: bit d = dia d (0 = domingo); só em 'weekdays'
+  times_per_week smallint,             -- 1..6; só em 'weekly'
+  starts_on     date not null,         -- dia local da criação; nada antes conta
+  sort_order    integer not null default 0,
+  archived_at   timestamptz,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (id, user_id)                 -- alvo da chave composta de habit_checks
+  -- índice único parcial: nome sem caixa e sem acento entre os hábitos ativos
+);
+
+create table habit_checks (            -- um dia feito de um hábito; fora do export por ora
+  user_id    text not null references "user"(id) on delete cascade,
+  habit_id   uuid not null,
+  day        date not null,            -- dia local; só os últimos 7 dias podem ser marcados
+  created_at timestamptz not null default now(),
+  primary key (user_id, habit_id, day),
+  foreign key (habit_id, user_id) references habits (id, user_id) on delete cascade
+);
+
 create table job_runs (
   id          uuid primary key,
   job         text not null,
