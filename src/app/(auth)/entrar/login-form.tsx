@@ -14,6 +14,7 @@ import { authClient } from "@/lib/auth-client";
 import {
   isPasskeyCancel,
   loginErrorMessage,
+  passkeyErrorMessage,
   SIGN_IN_UNAVAILABLE,
 } from "./login-errors";
 
@@ -89,11 +90,7 @@ export function LoginForm({
         const code = "code" in result.error ? result.error.code : undefined;
         if (isPasskeyCancel({ name, code })) return;
         // A passkey failure is never "wrong password".
-        setError(
-          status === 429 || code === "BANNED_USER"
-            ? loginErrorMessage({ status, code })
-            : SIGN_IN_UNAVAILABLE,
-        );
+        setError(passkeyErrorMessage({ status, code }));
         return;
       }
       finish();

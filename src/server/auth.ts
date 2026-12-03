@@ -24,6 +24,10 @@ import {
   classifySocialOutcome,
 } from "@/lib/observability/auth-events";
 import {
+  guardLockedSession,
+  requirePasskeyUserVerification,
+} from "@/server/auth-idle-lock";
+import {
   guardPasskeyManagement,
   revokeReplacedSession,
 } from "@/server/auth-second-factor";
@@ -159,7 +163,8 @@ export const auth = betterAuth({
   // relations in src/server/db/schema/relations.ts.
   advanced: { database: { joins: true } },
   // Nobody changes session fields through the API: passkeyVerifiedAt is set
-  // only by the passkey sign-in (databaseHooks below).
+  // only by the passkey sign-in and lastActiveAt only by the server
+  // (databaseHooks below, src/server/domain/session-activity.ts).
   // The Google tokens are never kept, so the endpoints that hand them out are
   // off too, and so is Better Auth's HTML error page (errors go to /entrar).
   disabledPaths: [
@@ -212,8 +217,11 @@ export const auth = betterAuth({
     // removing an administrator takes effect on the next request.
     cookieCache: { enabled: false },
     // Set when the session is opened with a passkey: Administração needs it.
+    // lastActiveAt: the idle lock's clock (doc 01 §11.3), set when the session
+    // is created and then only by src/server/domain/session-activity.ts.
     additionalFields: {
       passkeyVerifiedAt: { type: "date", required: false, input: false },
+      lastActiveAt: { type: "date", required: false, input: false },
     },
   },
   rateLimit: {
@@ -241,6 +249,9 @@ export const auth = betterAuth({
     // Better Auth's haveIBeenPwned plugin is not used (fails closed, covers
     // only its own endpoints): see leaked-passwords.ts.
     before: createAuthMiddleware(async (ctx) => {
+      // A locked session (idle lock) reaches only signing in and out.
+      await guardLockedSession(ctx);
+      requirePasskeyUserVerification(ctx);
       await guardPasskeyManagement(ctx);
       await guardSocialAuth(ctx);
       if (ctx.path === "/sign-in/email") {
@@ -343,9 +354,18 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
-        // Stamps the session born from a passkey sign-in (doc 01 §11.9). No
+        // Every session starts active (the idle lock counts from here), and
+        // the one born from a passkey sign-in is stamped (doc 01 §11.9). No
         // queries: it may run inside a transaction.
-        before: async (_session, context) => stampPasskeySession(context?.path),
+        before: async (_session, context) => {
+          const now = new Date();
+          return {
+            data: {
+              lastActiveAt: now,
+              ...stampPasskeySession(context?.path, now)?.data,
+            },
+          };
+        },
       },
     },
     // Pure: these may run inside a transaction.
