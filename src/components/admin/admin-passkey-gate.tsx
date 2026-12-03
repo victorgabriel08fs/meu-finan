@@ -12,6 +12,10 @@ import {
   PASSKEY_CONFIRMATION_REQUIRED,
 } from "@/lib/admin/second-factor";
 import { authClient } from "@/lib/auth-client";
+import {
+  PASSKEY_UV_REQUIRED,
+  PASSKEY_UV_REQUIRED_MESSAGE,
+} from "@/lib/security/idle-lock";
 
 type AuthError = {
   status?: number;
@@ -57,6 +61,8 @@ export function PasskeyConfirmButton({
       toast("Confirmação cancelada.");
     } else if (error?.status === 429) {
       toast.error("Muitas tentativas. Espere alguns minutos.");
+    } else if (error?.code === PASSKEY_UV_REQUIRED) {
+      toast.error(PASSKEY_UV_REQUIRED_MESSAGE);
     } else {
       toast.error("Não foi possível confirmar com a passkey. Tente de novo.");
     }

@@ -7,8 +7,11 @@
 // with the same plugins. Regenerate after upgrading Better Auth or adding
 // plugins, then run `npm run db:generate`. Beyond the CLI's output:
 // `session.passkeyVerifiedAt` (S4, `session.additionalFields` in
-// src/server/auth.ts), set only on sessions opened with a passkey, and the
-// unique index on `account` (provider, account id).
+// src/server/auth.ts), set only on sessions opened with a passkey,
+// `session.lastActiveAt` (the idle lock, doc 01 §11.3: written when the
+// session is created and by src/server/domain/session-activity.ts, null on
+// sessions from before it, which count from `created_at`), and the unique
+// index on `account` (provider, account id).
 import { relations } from "drizzle-orm";
 import {
   bigint,
@@ -62,6 +65,7 @@ export const session = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     impersonatedBy: text("impersonated_by"),
     passkeyVerifiedAt: timestamp("passkey_verified_at", tz),
+    lastActiveAt: timestamp("last_active_at", tz),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );

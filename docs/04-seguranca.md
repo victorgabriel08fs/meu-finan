@@ -27,6 +27,7 @@ O que falta para o beta é menos código vulnerável e mais **operação**: back
 | Médio | M-4 Ações caras sem limite por pessoa | **Corrigido** (tarefa S7) |
 | Médio | M-5 Sem trilha de login nem alertas | **Corrigido** (tarefa S8, 17/11/2026) |
 | Médio | M-6 CSP com `'unsafe-inline'` em `script-src` | Tarefa S12 (depois do beta) |
+| Médio | M-7 Sessão de 30 dias sem reautenticação | **Corrigido** (tarefa S13, versão 0.18.0, atrás da flag `bloqueio_inatividade`) |
 | Baixo | B-1 `esbuild` vulnerável no `drizzle-kit` (só desenvolvimento) | Acompanhar pelo Dependabot |
 | Baixo | B-2 Sem Dependabot nem auditoria no CI | **Corrigido** neste PR |
 | Baixo | B-3 HSTS com `preload` e `includeSubDomains` | Atenção ao trocar de domínio |
@@ -101,6 +102,12 @@ O doc 01 §13 prevê log de eventos de autenticação e Sentry; nenhum dos dois 
 ### M-6 CSP com `'unsafe-inline'`
 
 Decisão conhecida e documentada em `next.config.ts` (nonce é incompatível com o shell estático do Cache Components). O React escapa tudo e não há `dangerouslySetInnerHTML` com dado do usuário, então o risco é residual. Revisitar com o SRI do Next ou se o app passar a renderizar por requisição.
+
+### M-7 Sessão de 30 dias sem reautenticação — corrigido (v0.18.0)
+
+A sessão dura 30 dias, deslizante: quem pegasse um aparelho desbloqueado com o app instalado via tudo, sem passkey nem senha. **Corrigido na tarefa S13**: depois de um tempo sem uso (5, 15, 30 ou 60 min, padrão 15, escolhido em Ajustes › Segurança) o servidor trata a sessão como bloqueada e recusa páginas, actions, rotas e endpoints do Better Auth (menos entrar e sair) até a pessoa entrar de novo. O prazo é medido no servidor (`session.last_active_at`), nunca pelo navegador; o desbloqueio cria uma sessão nova. A passkey agora exige verificação do usuário (Face ID, digital ou PIN) em todo login, senão um toque desbloquearia. Detalhes no doc 01 §11.3. Está atrás da flag `bloqueio_inatividade` (desligada por padrão): ligar primeiro só para o dono.
+
+Custos aceitos: (1) quem vinculou o Google e está com a conta Google aberta no aparelho entra por "Sair" sem provar nada (inerente ao vínculo; aviso no card); (2) com a camada aberta, o que já estava na tela continua no DOM (quem abrir o devtools de um desktop vê o que já estava lá, e nenhum dado novo chega), em troca de não perder o que a pessoa digitava; (3) sem capa de privacidade ao ir para o segundo plano (o seletor de apps pode mostrar a última tela).
 
 ### B-1 `esbuild` no `drizzle-kit`
 

@@ -48,3 +48,10 @@ export async function setTips(page: Page, on: boolean): Promise<void> {
   }
   await expect(toggle).toHaveAttribute("aria-checked", String(on));
 }
+
+/**
+ * A regular account with the idle lock on (flag bloqueio_inatividade). Only
+ * bloqueio-inatividade.spec.ts signs in with it.
+ */
+export const LIA_EMAIL = "lia@meu-finan.local";
+export const LIA_PASSWORD = "meu-finan-lia";

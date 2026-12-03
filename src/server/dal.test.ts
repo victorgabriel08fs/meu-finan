@@ -27,13 +27,24 @@ vi.mock("@/server/auth", () => ({
 vi.mock("@/server/domain/passkeys", () => ({
   countUserPasskeys: async () => 1,
 }));
+// The idle lock off: only the terms gate here (src/server/idle-lock.integration.test.ts).
+vi.mock("@/server/domain/session-activity", () => ({
+  getIdleLockPolicy: async () => ({ enabled: false, minutes: 15 }),
+  touchSessionActivity: async () => null,
+}));
+vi.mock("@/server/flags", () => ({ getFlags: async () => ({}) }));
 
 import { getAdmin, requireAdmin, requireSignedIn, requireUser } from "./dal";
 
 const signedInAs = (role: string, legalVersion: string | null) => {
   session.current = {
     // Opened with a passkey, so only the terms gate holds an administrator.
-    session: { passkeyVerifiedAt: new Date() },
+    session: {
+      id: "s1",
+      userId: "u1",
+      createdAt: new Date(),
+      passkeyVerifiedAt: new Date(),
+    },
     user: {
       id: "u1",
       name: "Ana",

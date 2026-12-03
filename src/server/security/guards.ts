@@ -31,7 +31,13 @@ export function isOwnerEmail(
   return normalizeEmail(email) === normalizeEmail(ownerEmail);
 }
 
-const AUTH_PAGES = ["/entrar", "/primeiro-acesso", "/recuperar", "/convite"];
+const AUTH_PAGES = [
+  "/entrar",
+  "/primeiro-acesso",
+  "/recuperar",
+  "/convite",
+  "/desbloquear",
+];
 const PROBE_ORIGIN = "http://meu-finan.invalid";
 
 /**

@@ -137,3 +137,61 @@ test("quem não é administrador recebe a página 404 na confirmação e na Admi
     ).toHaveCount(0);
   }
 });
+
+test("passkey sem verificação do usuário (Face ID, digital ou PIN) é recusada no login", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    storageState: { cookies: [], origins: [] },
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.90" },
+  });
+  const page = await context.newPage();
+  await page.goto("/entrar");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send(
+    "WebAuthn.addVirtualAuthenticator",
+    {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    },
+  );
+  const credential = JSON.parse(readFileSync(OWNER_PASSKEY, "utf8"));
+  await cdp.send("WebAuthn.addCredential", { authenticatorId, credential });
+
+  // The browser's authenticator cannot be made to skip user verification
+  // here, so the answer is changed on the way: the UV flag (bit 0x04 of the
+  // flags byte of authenticatorData) is cleared, as a security key without
+  // PIN would send it. The server must refuse before anything else.
+  await page.route(
+    "**/api/auth/passkey/verify-authentication",
+    async (route) => {
+      const body = route.request().postDataJSON();
+      const data = Buffer.from(
+        body.response.response.authenticatorData,
+        "base64url",
+      );
+      data[32] = (data[32] ?? 0) & ~0x04;
+      body.response.response.authenticatorData = data.toString("base64url");
+      await route.continue({ postData: JSON.stringify(body) });
+    },
+  );
+  await page.getByRole("button", { name: /Entrar com passkey/ }).click();
+  await expect(
+    page.getByText(
+      "Essa passkey não pediu Face ID, digital ou PIN. Use outra passkey ou a senha.",
+    ),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/entrar/);
+  await context.close();
+});

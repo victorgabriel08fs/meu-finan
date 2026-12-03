@@ -1,7 +1,8 @@
 // Second factor of Administração inside Better Auth (doc 01 §11.9): stamps the
 // sessions opened with a passkey, keeps an administrator who signed in with a
 // password from adding or removing passkeys before confirming with one, and
-// ends the password session a confirmation replaces. Wired in
+// ends the session a new sign-in on the same device replaces (a passkey
+// confirmation, or unlocking after the idle lock). Wired in
 // src/server/auth.ts; the pure rules live in src/lib/admin/second-factor.ts.
 import "server-only";
 import { APIError, getSessionFromCtx } from "better-auth/api";
@@ -42,13 +43,25 @@ export async function guardPasskeyManagement(ctx: AuthContext): Promise<void> {
 }
 
 /**
- * Hook `after`: a passkey sign-in always creates a new session, so confirming
- * on a device that had a password session would leave that one behind in
- * Sessões ativas. Deletes the session of the request's old cookie when it is
- * the same person's. Never throws: the sign-in already succeeded.
+ * Sign-ins that replace the session of the request's cookie: a passkey
+ * confirmation (doc 01 §11.9) and unlocking after the idle lock (§11.3),
+ * with a passkey, the password or Google.
+ */
+const REPLACING_PATHS: readonly string[] = [
+  PASSKEY_SIGN_IN_PATH,
+  "/sign-in/email",
+  "/callback/:id",
+];
+
+/**
+ * Hook `after`: a sign-in always creates a new session and swaps the cookie,
+ * so the session of the request's old cookie would be left behind, still
+ * open, in Sessões ativas. Deletes it, whoever it belongs to: the request
+ * carried its signed cookie, and nobody can use it once the cookie is
+ * replaced. Never throws: the sign-in already succeeded.
  */
 export async function revokeReplacedSession(ctx: AuthContext): Promise<void> {
-  if (ctx.path !== PASSKEY_SIGN_IN_PATH) return;
+  if (!REPLACING_PATHS.includes(ctx.path)) return;
   const created = ctx.context.newSession;
   if (!created) return;
   try {
@@ -57,8 +70,6 @@ export async function revokeReplacedSession(ctx: AuthContext): Promise<void> {
       ctx.context.secret,
     );
     if (!oldToken || oldToken === created.session.token) return;
-    const old = await ctx.context.internalAdapter.findSession(oldToken);
-    if (old?.session.userId !== created.session.userId) return;
     await ctx.context.internalAdapter.deleteSession(oldToken);
   } catch (error) {
     ctx.context.logger.error(

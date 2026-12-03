@@ -21,7 +21,20 @@ Da auditoria de 16/11/2026 (`docs/04-seguranca.md`), para o beta em dezembro de 
 - [x] ~~**S9 Cadastro público**~~: decidido pelo dono em 16/11/2026 que as contas **continuam só por convite**, também com planos. Fica para o beta: convites com limite por administrador e "esqueci minha senha" por e-mail (Resend, remetente Prumo) como alternativa ao link de redefinição do painel.
 - [ ] **S10 Pagamentos** (contas por convite: o plano é escolhido depois de aceitar o convite): checkout hospedado com Pix e cartão, webhook assinado e idempotente, assinaturas e direitos por plano. Antes: Vercel Pro (o Hobby não permite uso comercial) e Neon pago.
 - [ ] **S11 Limites por plano** no servidor: plano na resolução das flags (pessoa > plano > global > padrão).
+- [x] ~~**S13 Bloqueio por inatividade** (M-7)~~: entregue em 03/12/2026 (ver "Entregue" e "S13. Bloqueio por inatividade: o que ficou de fora"). Falta ligar a flag para o dono e, depois de alguns dias, para todos.
 - [ ] **S12 Defesa em profundidade**: RLS no Postgres por `user_id` (ou teste de catálogo), CSP sem `'unsafe-inline'` (SRI), pentest externo e `security.txt`.
+
+## S13. Bloqueio por inatividade: o que ficou de fora
+
+A tarefa foi entregue em 03/12/2026 (ver "Entregue"). Fica para depois:
+
+- **Capa de privacidade** ao ir para o segundo plano (esconder a tela no seletor de apps, como os bancos).
+- **Aviso antes de bloquear** e **PIN próprio** do app.
+- **`last_active_at` em "Sessões ativas"** (Ajustes) e na lista de Usuários da Administração.
+- **Novidade** sobre o bloqueio, com `when: { flag: "bloqueio_inatividade" }`, ao ligar a flag para todos.
+- **Google com reautenticação forçada** no desbloqueio (hoje "Sair" e entrar pelo Google não prova nada se o navegador está logado nele) e TOTP.
+- **Bloqueio pela camada em `/aceitar-termos`**: a página não tem dado; o portão do servidor já cobre.
+- **Camada e Nova transação**: ao desbloquear pela camada, a folha "Nova transação" aberta fecha (e2e `desbloquear pela camada mantém a Nova transação aberta…` falha: bug para o `dev`).
 
 ## S8. Observabilidade: o que ficou de fora
 
@@ -239,6 +252,14 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 - **Troca de mês** mostra o skeleton por um instante (aceito pelo dono, doc 02 §5.17).
 
 ## Entregue
+
+### Bloqueio por inatividade (versão 0.18.0) — 03/12/2026
+
+- [x] Flag `bloqueio_inatividade` (desligada por padrão): sem uso pelo tempo escolhido (5, 15, 30 min ou 1 hora; Ajustes › Segurança › Bloqueio automático), o servidor trata a sessão como bloqueada: páginas vão a `/desbloquear?voltar=`, actions respondem `SESSION_LOCKED`, rotas 401 e o Better Auth 403 (menos entrar e sair). Desbloquear é entrar de novo (senha ou passkey) e cria uma sessão nova.
+- [x] Camada de tela cheia (`<dialog>` modal) sobre o app aberto, sincronizada entre abas; migração `0025` (`session.last_active_at`, `user_settings.idle_lock_minutes`).
+- [x] Passkey passa a exigir verificação do usuário (Face ID, digital ou PIN) em todo login.
+- [x] `IDLE_LOCK_SECONDS` (só encurta o tempo, para os testes e2e).
+- [x] Testes: unitários (`idle-lock`, `passkey-uv`), integração (`idle-lock.integration.test.ts`: portão no DAL, actions, rotas, Better Auth, isolamento) e e2e (`e2e/bloqueio-inatividade.spec.ts`, caso de UV em `e2e/admin-passkey.spec.ts`, conta Lia na demo).
 
 ### Aporte de meta saindo de uma conta (versão 0.14.0) — 30/11/2026
 

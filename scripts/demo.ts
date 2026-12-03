@@ -103,6 +103,11 @@ const BRUNO_EMAIL = "bruno@meu-finan.local";
 const BRUNO_PASSWORD = "meu-finan-bruno";
 const DANI_EMAIL = "dani@meu-finan.local";
 const DANI_PASSWORD = "meu-finan-dani";
+// An account with the idle lock (bloqueio_inatividade) turned on: only
+// e2e/bloqueio-inatividade.spec.ts signs in with it, so its short lock never
+// reaches another spec.
+const LIA_EMAIL = "lia@meu-finan.local";
+const LIA_PASSWORD = "meu-finan-lia";
 
 /** Creates .env.local with fresh local secrets the first time. */
 function ensureEnvFile(): boolean {
@@ -746,6 +751,9 @@ async function main(): Promise<void> {
   console.log("  Dani · usuária comum, ainda sem aceitar os termos de uso");
   console.log(`    E-mail: ${DANI_EMAIL}`);
   console.log(`    Senha:  ${DANI_PASSWORD}`);
+  console.log("  Lia · usuária comum com o bloqueio por inatividade ligado");
+  console.log(`    E-mail: ${LIA_EMAIL}`);
+  console.log(`    Senha:  ${LIA_PASSWORD}`);
   console.log("  Carla · convite pendente (vale 72 horas, uma vez só)");
   console.log(`    ${inviteUrl}`);
   if (created) {
@@ -1383,6 +1391,41 @@ async function seedPeople(
     .update(userSettings)
     .set({ onboardingDoneAt: ago(19) })
     .where(eq(userSettings.userId, daniId));
+
+  // Lia: a regular account with the idle lock on, onboarding done, no finances.
+  const liaId = randomBytes(16).toString("hex");
+  await db.insert(user).values({
+    id: liaId,
+    name: "Lia Prado",
+    email: LIA_EMAIL,
+    emailVerified: false,
+    role: "user",
+    createdAt: ago(20),
+    updatedAt: ago(19),
+    legalVersion: LEGAL_VERSION,
+    legalAcceptedAt: new Date(),
+  });
+  await db.insert(account).values({
+    id: randomBytes(16).toString("hex"),
+    accountId: liaId,
+    providerId: "credential",
+    userId: liaId,
+    password: await hashPassword(LIA_PASSWORD),
+    createdAt: ago(19),
+    updatedAt: ago(19),
+  });
+  await ensureOwnerDefaults(liaId);
+  await db
+    .update(userSettings)
+    .set({ onboardingDoneAt: ago(19) })
+    .where(eq(userSettings.userId, liaId));
+  await db.insert(featureFlagOverrides).values({
+    userId: liaId,
+    key: "bloqueio_inatividade",
+    enabled: true,
+    updatedBy: admin.id,
+    updatedAt: ago(0),
+  });
 
   // Activity, oldest first (ids are time-ordered) --------------------------------
   const bruno = { id: brunoId, name: "Bruno Lima", email: BRUNO_EMAIL };

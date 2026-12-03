@@ -39,6 +39,10 @@ vi.mock("@/server/dal", () => ({
   },
   getAdmin: async () => null,
   getSession: async () => null,
+  getSessionState: async () =>
+    signedIn.current
+      ? { status: "active", lock: null }
+      : { status: "signed-out" },
   getRecentSignIn: async () =>
     signedIn.current
       ? { user: signedIn.current, recent: signedIn.recent }

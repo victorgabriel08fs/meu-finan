@@ -11,7 +11,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/server/security/limits", () => ({ limitUsage: mocks.limitUsage }));
 
-vi.mock("@/server/dal", () => ({ getSession: mocks.getSession }));
+// The session state the DAL derives: "locked" is a session object tagged so.
+vi.mock("@/server/dal", () => ({
+  getSessionState: async () => {
+    const session = await mocks.getSession();
+    if (!session) return { status: "signed-out" };
+    return session.locked
+      ? { status: "locked", session, minutes: 15 }
+      : { status: "active", session, lock: null };
+  },
+}));
 vi.mock("@/server/domain/context", () => ({
   getUserContext: mocks.getUserContext,
 }));
@@ -51,6 +60,14 @@ beforeEach(() => {
 });
 
 describe("GET /api/export/transactions", () => {
+  it("answers 401 SESSION_LOCKED to a locked session and reads nothing", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "ana" }, locked: true });
+    const response = await GET(request());
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("SESSION_LOCKED");
+    expect(mocks.listExportRows).not.toHaveBeenCalled();
+  });
+
   it("answers 401 without a session and reads nothing", async () => {
     mocks.getSession.mockResolvedValue(null);
     const response = await GET(request());

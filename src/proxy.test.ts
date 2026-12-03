@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { REQUEST_PATH_HEADER } from "@/lib/security/idle-lock";
 import { config, MIN_TOKEN_LENGTH, proxy } from "./proxy";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -48,5 +49,43 @@ describe("proxy matcher", () => {
     for (const path of ["/inicio", "/api/x", "/admin", "/convite/abc"]) {
       expect(matcher.test(path), path).toBe(true);
     }
+  });
+});
+
+describe("proxy request path", () => {
+  const COOKIE = "better-auth.session_token=abc.def";
+  const forwarded = (response: Response, name: string) =>
+    response.headers.get(`x-middleware-request-${name}`);
+
+  it("hands the page its path and query, overwriting the client's", () => {
+    const response = proxy(
+      new NextRequest("http://localhost:3000/extrato?mes=2026-12&_rsc=xyz", {
+        headers: { cookie: COOKIE, [REQUEST_PATH_HEADER]: "//evil.example" },
+      }),
+    );
+    expect(forwarded(response, REQUEST_PATH_HEADER)).toBe(
+      "/extrato?mes=2026-12",
+    );
+  });
+
+  it("leaves the API routes alone", () => {
+    const response = proxy(
+      new NextRequest("http://localhost:3000/api/notificacoes", {
+        headers: { cookie: COOKIE },
+      }),
+    );
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(forwarded(response, REQUEST_PATH_HEADER)).toBeNull();
+  });
+
+  it("sends /desbloquear without a session to /entrar, keeping the way back", () => {
+    const response = proxy(
+      new NextRequest(
+        "http://localhost:3000/desbloquear?voltar=%2Fextrato%3Fmes%3D2026-12",
+      ),
+    );
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/entrar");
+    expect(location.searchParams.get("voltar")).toBe("/extrato?mes=2026-12");
   });
 });

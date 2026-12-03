@@ -1,5 +1,9 @@
 import { DEACTIVATED_MESSAGE } from "@/lib/admin/status";
 import { SIGN_IN_UNAVAILABLE } from "@/lib/auth/social";
+import {
+  PASSKEY_UV_REQUIRED,
+  PASSKEY_UV_REQUIRED_MESSAGE,
+} from "@/lib/security/idle-lock";
 import { LOGIN_LOCKED, loginLockedMessage } from "@/lib/security/messages";
 
 export type LoginError =
@@ -26,6 +30,22 @@ export function loginErrorMessage(error: LoginError): string | null {
   if (error.code === "BANNED_USER") return DEACTIVATED_MESSAGE;
   if (error.status === 401 || error.code === "INVALID_EMAIL_OR_PASSWORD") {
     return WRONG_CREDENTIALS;
+  }
+  return SIGN_IN_UNAVAILABLE;
+}
+
+/**
+ * What to tell the person after a failed passkey sign-in: never "wrong
+ * password". A passkey that did not ask for Face ID, a fingerprint or the
+ * PIN is refused by the server (user verification is required).
+ */
+export function passkeyErrorMessage(error: {
+  status?: number;
+  code?: string;
+}): string {
+  if (error.code === PASSKEY_UV_REQUIRED) return PASSKEY_UV_REQUIRED_MESSAGE;
+  if (error.status === 429 || error.code === "BANNED_USER") {
+    return loginErrorMessage(error) ?? SIGN_IN_UNAVAILABLE;
   }
   return SIGN_IN_UNAVAILABLE;
 }

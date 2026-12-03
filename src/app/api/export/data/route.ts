@@ -1,6 +1,10 @@
 import { EXPORT_FETCH_HEADER, MAX_ARCHIVE_BYTES } from "@/lib/export/archive";
+import {
+  SESSION_LOCKED,
+  SESSION_LOCKED_ROUTE_MESSAGE,
+} from "@/lib/security/idle-lock";
 import { RECENT_SIGN_IN_REQUIRED } from "@/lib/security/recent-sign-in";
-import { getRecentSignIn } from "@/server/dal";
+import { getRecentSignIn, getSessionState } from "@/server/dal";
 import { db } from "@/server/db/client";
 import { recordAudit } from "@/server/domain/audit";
 import { getUserContext } from "@/server/domain/context";
@@ -27,9 +31,12 @@ function failure(
  * stored. Needs a recent sign-in (403 REAUTH_REQUIRED otherwise), at most 3
  * exports in 10 minutes, and the app's fetch header (no export from a
  * prefetch or a cross-site image). Recorded in the audit trail, without any
- * content.
+ * content. A session locked by the idle lock gets 401 SESSION_LOCKED.
  */
 export async function GET(request: Request): Promise<Response> {
+  if ((await getSessionState()).status === "locked") {
+    return failure(401, SESSION_LOCKED, SESSION_LOCKED_ROUTE_MESSAGE);
+  }
   const signIn = await getRecentSignIn();
   if (!signIn) return failure(401, "UNAUTHORIZED", "Sessão expirada.");
   if (!signIn.recent) {

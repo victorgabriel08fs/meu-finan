@@ -92,6 +92,13 @@ const serverEnvSchemas = {
     .min(20, { error: "expected the OAuth client secret from Google Cloud" }),
   // Empty means on; off is for tests, e2e and offline development.
   PASSWORD_LEAK_CHECK: z.enum(["on", "off"], { error: "expected on or off" }),
+  // Optional: only shortens the idle lock (the e2e tests). Empty in production.
+  IDLE_LOCK_SECONDS: z
+    .string()
+    .regex(/^\d+$/, { error: "expected a whole number of seconds" })
+    .refine((value) => Number(value) >= 10 && Number(value) <= 3600, {
+      error: "expected between 10 and 3600 seconds",
+    }),
 } as const;
 
 export type ServerEnvKey = keyof typeof serverEnvSchemas;
@@ -181,4 +188,17 @@ export function authOrigins() {
  */
 export function appOrigin(): string {
   return authOrigins().origin;
+}
+
+/**
+ * The cap on the idle lock (IDLE_LOCK_SECONDS), or null without one. A bad
+ * value is ignored with a warning: the person's own choice still applies.
+ */
+export function readIdleLockCapSeconds(): number | null {
+  const result = readServerEnvSafe("IDLE_LOCK_SECONDS");
+  if (result.status === "invalid") {
+    console.warn(`[idle-lock] ${result.problem} Ignorando.`);
+    return null;
+  }
+  return result.status === "ok" ? Number(result.value) : null;
 }

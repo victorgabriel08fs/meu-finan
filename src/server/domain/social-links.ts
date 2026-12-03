@@ -38,3 +38,17 @@ export async function linkedProviderOf(
     .limit(1);
   return row?.providerId ?? null;
 }
+
+/** Whether the account linked this provider (the unlock offers Google then). */
+export async function hasSocialLink(
+  userId: string,
+  providerId: string,
+  executor: Executor = db,
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: account.id })
+    .from(account)
+    .where(and(eq(account.userId, userId), eq(account.providerId, providerId)))
+    .limit(1);
+  return row !== undefined;
+}

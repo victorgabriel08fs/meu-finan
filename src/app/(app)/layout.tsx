@@ -5,6 +5,7 @@ import { SideNav, SideNavView } from "@/components/app/side-nav";
 import { ThemeAccount } from "@/components/app/theme-account";
 import { AssistantNavItem } from "@/components/assistant/assistant-nav-item";
 import { FlagsProvider } from "@/components/flags/flags-provider";
+import { IdleLockLoader } from "@/components/lock/idle-lock-loader";
 import { NotificationsLoader } from "@/components/notifications/notifications-loader";
 import { NotificationsNavItem } from "@/components/notifications/notifications-nav-item";
 import { PushLoader } from "@/components/push/push-loader";
@@ -15,7 +16,7 @@ import {
 } from "@/components/quick-add/quick-add-trigger";
 import { SharedNavItem } from "@/components/sharing/shared-nav-item";
 import { TipsLoader } from "@/components/tips/tips-loader";
-import { getViewerFlags } from "@/server/flags";
+import { getViewerFlags } from "@/server/dal";
 
 /**
  * Signed-in shell (doc 02 §4.2, §4.5): sidebar from lg, tab bar below it.
@@ -31,6 +32,9 @@ import { getViewerFlags } from "@/server/flags";
  * device's notifications sync and app icon number (PushLoader) and the
  * notification center (NotificationsLoader; its bell and sidebar item only
  * flip a client store, like the quick-add triggers).
+ *
+ * The idle lock (doc 01 §11.3) streams in the same way, through
+ * IdleLockLoader: the layer that covers the screen when the session locks.
  *
  * Feature flags (doc 01 §11.10): the promise starts here without being
  * awaited, so the shell still prerenders; Client Components unwrap it with
@@ -123,6 +127,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Suspense>
         <Suspense fallback={null}>
           <NotificationsLoader />
+        </Suspense>
+        <Suspense fallback={null}>
+          <IdleLockLoader />
         </Suspense>
       </div>
     </FlagsProvider>
