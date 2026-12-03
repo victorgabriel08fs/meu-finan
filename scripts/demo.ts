@@ -34,6 +34,7 @@ import {
   toYearMonth,
 } from "../src/lib/finance";
 import { LEGAL_VERSION } from "../src/lib/legal/version";
+import { REMINDER_EVENTS } from "../src/lib/notifications/events";
 import { unusualSpendingKey } from "../src/lib/notifications/schedule";
 import { TIPS } from "../src/lib/tips";
 import {
@@ -70,6 +71,7 @@ import { listInvoices, payInvoice } from "../src/server/domain/cards";
 import { createCategory } from "../src/server/domain/categories";
 import { setCategoryArchived } from "../src/server/domain/category-admin";
 import { getUserContext } from "../src/server/domain/context";
+import { reminderDedupeKey } from "../src/server/domain/notifications";
 import { loadUnusualSpending } from "../src/server/domain/reminders";
 import {
   contribute,
@@ -882,27 +884,35 @@ async function seedNotifications(
       createdAt: ago(3),
     },
   );
-  // The suite runs the reminders job (Rotina diária) as Ana. On the eve of a
-  // weekend the job would add a "vence no fim de semana" notice for her rent
-  // and change the bell's count, so today's is already there, read and
-  // dismissed (invisible in the list; the dedupe key keeps the job out).
-  rows.push({
-    userId,
-    type: "non_business_due",
-    dedupeKey: `non_business_due:${ctx.todayIso}`,
-    payload: {
-      type: "non_business_due",
-      date: ctx.todayIso,
-      title: "Vencimento em dia não útil",
-      body: "Aviso já dado.",
-      url: "/extrato?status=pendente",
-      itemKeys: [],
-      amounts: false,
-    },
-    readAt: ago(0),
-    dismissedAt: ago(0),
-    createdAt: ago(0),
-  });
+  // The suite runs the reminders job (Rotina diária) as Ana, and what it sends
+  // lands in her bell: on the eve of a weekend a "vence no fim de semana"
+  // notice, on Mondays the weekly summary, on the first day of the period the
+  // monthly one. Today's notice of every event is already there, read and
+  // dismissed (invisible in the list; the dedupe key keeps the job out), so
+  // the bell's count does not depend on the day the suite runs. The bills_due
+  // of today is the demo's visible one.
+  const given = new Set(rows.map((row) => row.dedupeKey));
+  for (const event of REMINDER_EVENTS) {
+    const dedupeKey = reminderDedupeKey(event, ctx.todayIso);
+    if (given.has(dedupeKey)) continue;
+    rows.push({
+      userId,
+      type: event,
+      dedupeKey,
+      payload: {
+        type: event,
+        date: ctx.todayIso,
+        title: "Aviso já dado",
+        body: "Aviso já dado.",
+        url: "/inicio",
+        itemKeys: [],
+        amounts: false,
+      },
+      readAt: ago(0),
+      dismissedAt: ago(0),
+      createdAt: ago(0),
+    });
+  }
   await db.insert(notifications).values(rows);
 }
 
