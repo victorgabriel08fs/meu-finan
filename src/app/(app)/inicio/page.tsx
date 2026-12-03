@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HabitsCheckIn } from "@/components/assistant/habits-check-in";
 import { MoodCheckIn } from "@/components/assistant/mood-check-in";
 import { HomeCustomizeButton } from "@/components/dashboard/customize-sheet";
 import {
@@ -51,6 +52,9 @@ export default function InicioPage({ searchParams }: PageProps<"/inicio">) {
             today has a mood. In the greeting's boundary, so both arrive
             together and the summary moves at most once. */}
         <MoodCheckIn />
+        {/* The habits of today (assistente_pessoal): nothing without the
+            flag or with nothing pending. Same boundary, for the same reason. */}
+        <HabitsCheckIn />
       </Suspense>
       <Suspense fallback={<DashboardSkeleton />}>
         <Summary searchParams={searchParams} />
