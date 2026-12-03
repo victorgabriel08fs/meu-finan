@@ -7,7 +7,13 @@ import {
   test,
 } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
-import { BRUNO_EMAIL, BRUNO_PASSWORD, LIA_EMAIL, LIA_PASSWORD } from "./demo";
+import {
+  BRUNO_EMAIL,
+  BRUNO_PASSWORD,
+  LIA_EMAIL,
+  LIA_PASSWORD,
+  markRecapSeen,
+} from "./demo";
 
 // Bloqueio por inatividade (doc 01 §11.3, doc 02 §6.1). O servidor de e2e roda
 // com IDLE_LOCK_SECONDS=20, então 20 s sem uso bloqueiam quem tem a flag
@@ -40,6 +46,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await markRecapSeen(page);
 }
 
 function lockedLayer(page: Page) {

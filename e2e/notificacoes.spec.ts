@@ -173,14 +173,14 @@ test("Vencimento em dia não útil: logo depois de Contas a vencer, com descriç
 }) => {
   test.setTimeout(120_000);
   await openNotices(page);
-  const row = page.locator('li[data-event="non_business_due"]');
+  const row = page.locator('li[data-event="non_business_due"]:visible');
   await expect(row).toBeVisible();
   await expect(row).toContainText(
     "No último dia útil antes, quando uma conta vence no fim de semana ou num feriado.",
   );
   // Right after Contas a vencer in the list.
   const order = await page
-    .locator("li[data-event]")
+    .locator("li[data-event]:visible")
     .evaluateAll((items) =>
       items.map((item) => item.getAttribute("data-event")),
     );
@@ -205,13 +205,13 @@ test("Gasto fora do padrão: entre Próxima receita e Resumo semanal, ligado por
 }) => {
   test.setTimeout(120_000);
   await openNotices(page);
-  const row = page.locator('li[data-event="unusual_spending"]');
+  const row = page.locator('li[data-event="unusual_spending"]:visible');
   await expect(row).toBeVisible();
   await expect(row).toContainText(
     "Quando uma categoria passa bem da média dos 3 meses anteriores, uma vez por mês.",
   );
   const order = await page
-    .locator("li[data-event]")
+    .locator("li[data-event]:visible")
     .evaluateAll((items) =>
       items.map((item) => item.getAttribute("data-event")),
     );

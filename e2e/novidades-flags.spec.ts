@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
+import { BRUNO_STATE } from "./demo";
 
 // Novidades follow the person's feature flags (doc 01 §11.10). The demo turns
 // importar_extrato off for Bruno only, and notificacoes_push, lancamento_por_texto and
@@ -8,20 +8,16 @@ import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
 // customizable Início, nor the non-business day alert, nor link to /importar or
 // /ajustes/notificacoes, which
 // he cannot open; and his Início stays the app's, with no way to change it.
-// Runs as Bruno, signed in once (the sign-in rate limit is 5 per minute).
+// Runs as Bruno with the session the setup saved (the sign-in rate limit is 5
+// per minute, so no spec signs in where signing in is not what it tests).
 // Opening the list marks his novidades read; no other test reads them.
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: BRUNO_STATE });
 
 test("sem as flags, Novidades não anuncia o que ele não tem e o Início fica no padrão", async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(BRUNO_EMAIL);
-  await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
-  await page.getByRole("button", { name: "Entrar com senha" }).click();
-  await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
 
   await page.goto("/ajustes/novidades");
   // By role: while React reveals the streamed list, a hidden copy of it can

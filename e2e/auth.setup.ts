@@ -6,6 +6,7 @@ import {
   BRUNO_PASSWORD,
   BRUNO_STATE,
   EMAIL,
+  markRecapSeen,
   OWNER_PASSKEY,
   OWNER_STATE,
   PASSWORD,
@@ -71,6 +72,7 @@ setup("entra com a conta de demonstração", async ({ page }) => {
   expect(credentials).toHaveLength(1);
   mkdirSync("e2e/.auth", { recursive: true });
   writeFileSync(OWNER_PASSKEY, JSON.stringify(credentials[0]));
+  await markRecapSeen(page);
   await page.context().storageState({ path: OWNER_STATE });
   // Tip balloons stay off for the suite, so they never sit over a screen a
   // test drives: `npm run test:e2e` already makes the demo with --sem-dicas,
@@ -89,6 +91,7 @@ setup("entra com a conta do Bruno", async ({ browser, baseURL }) => {
   await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
   await page.getByRole("button", { name: "Entrar com senha" }).click();
   await expect(page).toHaveURL(/\/inicio/, { timeout: 60_000 });
+  await markRecapSeen(page);
   await context.storageState({ path: BRUNO_STATE });
   await context.close();
 });

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { SPLASH_SIZES } from "../src/lib/brand/splash";
 import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
 
@@ -68,7 +69,7 @@ test.describe("sem sessão", () => {
     expect(image.headers()["content-type"]).toBe("image/png");
 
     const startup = page.locator('link[rel="apple-touch-startup-image"]');
-    await expect(startup).toHaveCount(10);
+    await expect(startup).toHaveCount(SPLASH_SIZES.length);
     for (const link of await startup.all()) {
       await expect(link).toHaveAttribute("media", /orientation: portrait/);
     }

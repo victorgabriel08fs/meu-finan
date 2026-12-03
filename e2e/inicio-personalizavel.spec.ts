@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 import { actionSaved, OWNER_STATE } from "./demo";
+import {
+  customizeButton,
+  homeSaved,
+  homeSheet,
+  restoreDefaultHome,
+} from "./home";
 import { chooseTheme } from "./theme";
 
 // Início personalizável (doc 02 §6.3), as Ana: the demo turns the
@@ -51,16 +57,6 @@ async function expectBlocks(page: Page, order: string[]) {
     .toEqual(order);
 }
 
-/** The Server Action of "Personalizar o Início" got its answer. */
-function homeSaved(page: Page) {
-  return page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      response.request().headers()["next-action"] !== undefined &&
-      (response.request().postData() ?? "").includes('"blocks"'),
-  );
-}
-
 /** "AAAA-MM" of the month before the current one, in São Paulo. */
 function previousMonth(): string {
   const [year, month] = new Intl.DateTimeFormat("en-CA", {
@@ -75,33 +71,20 @@ function previousMonth(): string {
   return date.toISOString().slice(0, 7);
 }
 
-const customizeButton = (page: Page) =>
-  page.getByRole("button", { name: "Personalizar o Início" });
-const sheetOf = (page: Page) =>
-  page.getByRole("dialog", { name: "Personalizar o Início" });
+const sheetOf = homeSheet;
 const calendarDays = (page: Page) =>
   page
     .locator('section[aria-labelledby="inicio-calendario"]:visible')
     .locator("button[aria-pressed]");
 
+// The test below measures the default Início, and the next specs expect it
+// too: start from a known state and leave it, even if a test failed halfway.
+test.beforeAll(async ({ browser }) => {
+  await restoreDefaultHome(browser, test.info().project.use.baseURL);
+});
+
 test.afterAll(async ({ browser }) => {
-  // Leaves Ana's Início in the default even if a test above failed halfway.
-  const context = await browser.newContext({
-    baseURL: test.info().project.use.baseURL,
-    storageState: OWNER_STATE,
-  });
-  const page = await context.newPage();
-  await page.goto("/inicio");
-  await customizeButton(page).click({ timeout: 30_000 });
-  const restore = sheetOf(page).getByRole("button", {
-    name: "Restaurar padrão",
-  });
-  if (await restore.isVisible()) {
-    const restored = homeSaved(page);
-    await restore.click();
-    await restored;
-  }
-  await context.close();
+  await restoreDefaultHome(browser, test.info().project.use.baseURL);
 });
 
 test("o Início padrão tem os blocos de sempre e o botão Personalizar", async ({

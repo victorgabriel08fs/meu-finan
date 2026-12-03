@@ -1,5 +1,5 @@
 import { devices, expect, type Page, test } from "@playwright/test";
-import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
+import { BRUNO_STATE } from "./demo";
 
 // Administração (doc 02 §6.17). Runs as the demo administrator (Ana), with
 // the session saved by auth.setup.ts, except where noted.
@@ -260,15 +260,10 @@ test("o Início a 1280 px não desloca a barra lateral ao carregar", async ({
 });
 
 test.describe("sem ser administrador", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: BRUNO_STATE });
 
   test("um usuário comum recebe 404 na administração", async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto("/entrar");
-    await page.getByLabel("E-mail").fill(BRUNO_EMAIL);
-    await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
-    await page.getByRole("button", { name: "Entrar com senha" }).click();
-    await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
 
     // The 404 page instead of the content (the status is 200 once the
     // response streams), and nothing of the panel's data in the HTML.
@@ -312,15 +307,19 @@ test.describe("sem ser administrador", () => {
     ).toBeVisible({ timeout: 30_000 });
   });
 
-  test("sem sessão, a administração leva ao login e um link falso não abre", async ({
-    page,
-  }) => {
-    await page.goto("/admin/usuarios");
-    await expect(page).toHaveURL(/\/entrar\?voltar=%2Fadmin%2Fusuarios/);
-    await page.goto(`/convite/AAAAAAAAAAAAAAAA.${"A".repeat(43)}`);
-    await expect(
-      page.getByRole("heading", { name: "Página não encontrada" }),
-    ).toBeVisible();
-    await expect(page.getByLabel("Senha", { exact: true })).toHaveCount(0);
+  test.describe("sem sessão", () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test("a administração leva ao login e um link falso não abre", async ({
+      page,
+    }) => {
+      await page.goto("/admin/usuarios");
+      await expect(page).toHaveURL(/\/entrar\?voltar=%2Fadmin%2Fusuarios/);
+      await page.goto(`/convite/AAAAAAAAAAAAAAAA.${"A".repeat(43)}`);
+      await expect(
+        page.getByRole("heading", { name: "Página não encontrada" }),
+      ).toBeVisible();
+      await expect(page.getByLabel("Senha", { exact: true })).toHaveCount(0);
+    });
   });
 });

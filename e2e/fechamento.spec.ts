@@ -91,6 +91,10 @@ test("Guardar a sobra abre a transferência para a caixinha, preenchida", async 
   await openClosing(page);
   const card = page.getByRole("region", { name: "Guardar a sobra" });
   await expect(card).toBeVisible();
+  const heading = await page
+    .getByRole("heading", { name: /^Como foi /, level: 2 })
+    .textContent();
+  const month = heading?.replace(/^Como foi /, "").trim();
   const text = (await card.textContent()) ?? "";
   // Ana already put some in her caixinha since the month began: what is left
   // to save is the figure of the sheet.
@@ -111,7 +115,10 @@ test("Guardar a sobra abre a transferência para a caixinha, preenchida", async 
   await expect(
     sheet.getByRole("button", { name: /^Para\s*Caixinha Viagem/ }),
   ).toBeVisible();
-  await expect(sheet.locator('input[value="Sobra de outubro"]')).toBeVisible();
+  // The month closed is whichever the screen says, never the one of the day
+  // this was written.
+  expect(month, "mês do fechamento na tela").toBeTruthy();
+  await expect(sheet.locator(`input[value="Sobra de ${month}"]`)).toBeVisible();
   await expect(sheet).toContainText(toSave ?? "");
   // Nothing is saved: closing leaves the leftover where it was.
   await page.keyboard.press("Escape");
@@ -127,17 +134,21 @@ test("Usar a sugestão grava o orçamento do mês atual, e o valor volta ao que 
 }) => {
   test.setTimeout(180_000);
   await openClosing(page);
+  // The month is the current one: its name comes from the button itself.
   const use = page.getByRole("button", {
-    name: "Usar a sugestão de Restaurantes em novembro",
+    name: /^Usar a sugestão de Restaurantes em /,
   });
   await expect(use).toBeVisible();
+  const label = (await use.getAttribute("aria-label")) ?? "";
+  const current = label.replace(/^.* em /, "");
+  expect(current, "mês atual no botão").toBeTruthy();
   // No amount in the button or its name (discreet mode).
   await expect(use).not.toContainText("R$");
   try {
     await use.click();
     await expect(
       toast(page).filter({
-        hasText: "Orçamento de Restaurantes salvo para novembro.",
+        hasText: `Orçamento de Restaurantes salvo para ${current}.`,
       }),
     ).toBeVisible({ timeout: 30_000 });
     // The suggestion is now covered by the budget.
@@ -161,7 +172,7 @@ test("Usar a sugestão grava o orçamento do mês atual, e o valor volta ao que 
   await openClosing(page);
   await expect(
     page.getByRole("button", {
-      name: "Usar a sugestão de Restaurantes em novembro",
+      name: `Usar a sugestão de Restaurantes em ${current}`,
     }),
   ).toBeVisible();
 });

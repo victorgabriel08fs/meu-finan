@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
-import { BRUNO_EMAIL, BRUNO_PASSWORD } from "./demo";
+import { BRUNO_STATE } from "./demo";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
 import { chooseTheme } from "./theme";
 
@@ -116,9 +116,16 @@ test("Rodar agora cria a execução, aberta, em português, e ela fica depois de
   await expect(runNowButton(page)).toHaveAttribute("aria-busy", "true");
   await expect(page.getByText("Rodando a rotina.")).toBeVisible();
 
-  await expect(page.getByText(ANSWER).first()).toBeVisible({
-    timeout: 270_000,
-  });
+  const startedAt = Date.now();
+  try {
+    await expect(page.getByText(ANSWER).first()).toBeVisible({
+      timeout: 270_000,
+    });
+  } catch (error) {
+    // Tells a slow job (external calls waiting on the network) from a broken one.
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
+    throw new Error(`A rotina não respondeu em ${seconds} s: ${String(error)}`);
+  }
   // The focus comes back to the button that was disabled meanwhile.
   await expect(runNowButton(page)).toBeFocused();
 
@@ -283,17 +290,12 @@ test("sem problemas de acessibilidade, no escuro e no claro", async ({
 });
 
 test.describe("sem ser administrador", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: BRUNO_STATE });
 
   test("Bruno recebe 404 em /admin/rotina e não vê a entrada em Ajustes", async ({
     page,
   }) => {
     test.setTimeout(120_000);
-    await page.goto("/entrar");
-    await page.getByLabel("E-mail").fill(BRUNO_EMAIL);
-    await page.getByLabel("Senha", { exact: true }).fill(BRUNO_PASSWORD);
-    await page.getByRole("button", { name: "Entrar com senha" }).click();
-    await expect(page).toHaveURL(/\/inicio/, { timeout: 30_000 });
 
     await page.goto("/admin/rotina");
     await expect(

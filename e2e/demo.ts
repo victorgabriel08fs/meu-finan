@@ -1,4 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { condominioMonth as monthOf } from "../scripts/demo-dates";
+import { parse } from "../src/lib/finance";
 
 // Demo credentials created by `npm run demo` (local database only), and the
 // session the setup project saves for the other tests.
@@ -55,3 +57,41 @@ export async function setTips(page: Page, on: boolean): Promise<void> {
  */
 export const LIA_EMAIL = "lia@meu-finan.local";
 export const LIA_PASSWORD = "meu-finan-lia";
+
+/**
+ * The month name ("novembro") of a `YYYY-MM`, as the screens write it in
+ * descriptions like "Sobra de novembro".
+ */
+export function monthNamePtBr(ym: string): string {
+  const [year, month] = ym.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 15)));
+}
+
+/**
+ * The Retrospectiva invite (recap-invite.tsx) opens by itself on the Início in
+ * the first 7 days of a month; the e2e marks every month as seen. The key is
+ * `recapStorageKey` in src/components/recap/model.ts (not imported: it pulls
+ * in the components). "9999-12" is always >= the month being asked about.
+ */
+export async function markRecapSeen(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const response = await fetch("/api/auth/get-session");
+    const { user } = await response.json();
+    localStorage.setItem(`meu-finan:retrospectiva-vista:${user.id}`, "9999-12");
+  });
+}
+
+/**
+ * `YYYY-MM` of the month the demo's pending Condomínio falls in. Near the end
+ * of a month the next Saturday is already in the next one, and the Extrato
+ * lists one month at a time. "Today" is the one in São Paulo, like the demo's.
+ */
+export function condominioMonth(): string {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+  });
+  return monthOf(parse(today));
+}
