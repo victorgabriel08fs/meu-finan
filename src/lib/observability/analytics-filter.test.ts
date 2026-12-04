@@ -27,6 +27,16 @@ describe("filterAnalyticsEvent", () => {
     ).toBeNull();
   });
 
+  it("drops the Diário's pages, with or without a day", () => {
+    for (const url of [
+      "https://app.test/assistente/diario",
+      "https://app.test/assistente/diario/2026-12-03",
+      "https://app.test/assistente/diario/2026-12-03?pergunta=grateful",
+    ]) {
+      expect(filterAnalyticsEvent(event(url)), url).toBeNull();
+    }
+  });
+
   it("keeps every other page", () => {
     const inicio = event("https://app.test/inicio");
     expect(filterAnalyticsEvent(inicio)).toBe(inicio);
