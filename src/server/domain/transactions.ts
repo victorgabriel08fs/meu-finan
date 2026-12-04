@@ -35,6 +35,7 @@ import {
   parse,
 } from "@/lib/finance";
 import { ruleLearning } from "@/lib/import/suggest";
+import { escapeLike } from "@/lib/text/like";
 import { db, type Executor } from "@/server/db/client";
 import {
   categories,
@@ -482,10 +483,6 @@ export type RecurrenceRule = {
 
 const counterpart = alias(transactions, "counterpart");
 const counterpartAccount = alias(finAccounts, "counterpart_account");
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
-}
 
 /** Accent- and case-insensitive substring match, plus trigram similarity for typos. */
 export function descriptionMatches(q: string): SQL {
