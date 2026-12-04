@@ -140,3 +140,19 @@ export function tabIndexOf(hrefs: readonly string[], pathname: string) {
   );
   return href === null ? null : hrefs.indexOf(href);
 }
+
+/** Diário: the writing area's top line grows on focus, shrinks on blur. */
+export const WRITE_FOCUS_LINE_MS = 280;
+export const WRITE_BLUR_LINE_MS = 200;
+/** "Salvando…" only when a save takes longer than this (no flicker). */
+export const SAVE_STATUS_DELAY_MS = 300;
+/** "Salvo" turns into "Salvo às 21:14" after this. */
+export const SAVED_SETTLE_MS = 2000;
+export const SAVE_SWAP_MS = 160;
+/** The prompt cards enter one after the other. */
+export const PROMPT_CARD_STAGGER_MS = 60;
+/** The highlight of a search term fades in a little after the results. */
+export const MARK_FADE_MS = 200;
+export const MARK_FADE_DELAY_MS = 80;
+/** Search results swap by crossfade. */
+export const RESULTS_SWAP_MS = 160;
