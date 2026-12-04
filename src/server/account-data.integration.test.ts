@@ -348,6 +348,26 @@ describe("exporting all of one's data", () => {
     }
   });
 
+  it("leaves the journal out of the export", async () => {
+    const { journalEntries } = m.schema;
+    await m.db.insert(journalEntries).values({
+      userId: ANA.id,
+      day: "2026-10-01",
+      body: "Página secreta da Ana",
+      worried: "Preocupação secreta da Ana",
+    });
+    try {
+      const text = JSON.stringify(await exportOf(ANA.id));
+      expect(text).not.toContain("Página secreta da Ana");
+      expect(text).not.toContain("Preocupação secreta da Ana");
+      expect(text).not.toContain("journal");
+    } finally {
+      await m.db
+        .delete(journalEntries)
+        .where(eq(journalEntries.userId, ANA.id));
+    }
+  });
+
   it("holds only the person's rows and, of a group, names and their part", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);
@@ -570,6 +590,11 @@ describe("deleting one's own account", () => {
       userId: BRUNO.id,
       goalId: personal.id,
       title: "Etapa do Bruno",
+    });
+    await m.db.insert(m.schema.journalEntries).values({
+      userId: BRUNO.id,
+      day: "2026-10-01",
+      body: "Página do Bruno",
     });
     const anaBefore = await rowsOf(ANA.id);
     signedIn.current = BRUNO;

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * Segmented control (doc 02 §5.13): 40px track in --surface-2; the thumb
  * (--thumb + shadow-thumb: --surface in light, lighter than the track in dark)
  * slides between options (selection spring, motion `layoutId`).
- * 2–4 options; labels in callout 600. A label that does not fit wraps onto
+ * 2–5 options (with 5, SegmentedLinks' `fit="content"`); labels in callout 600. A label that does not fit wraps onto
  * another line and the track grows (§11): nothing is cut.
  */
 
@@ -148,6 +148,11 @@ type SegmentedLinksProps = {
   /** href of the current section; `null` renders no selection. */
   activeHref: string | null;
   ariaLabel: string;
+  /**
+   * `equal` (default): every option as wide as the others. `content`: each as
+   * wide as its label, the spare room shared out (5 tabs at 360px).
+   */
+  fit?: "equal" | "content";
   className?: string;
 };
 
@@ -160,6 +165,7 @@ export function SegmentedLinks({
   items,
   activeHref,
   ariaLabel,
+  fit = "equal",
   className,
 }: SegmentedLinksProps) {
   const layoutId = `segmented-links-thumb-${useId()}`;
@@ -172,13 +178,17 @@ export function SegmentedLinks({
           return (
             <li
               key={item.href}
-              className="flex min-w-0 flex-1 @max-tight:flex-[1_1_max-content]"
+              className={cn(
+                "flex min-w-0 @max-tight:flex-[1_1_max-content]",
+                fit === "content" ? "flex-[1_1_auto]" : "flex-1",
+              )}
             >
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   segmentClass,
+                  fit === "content" && "px-1.5",
                   // 44px touch target around the 32px segment (§11)
                   "after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
                   active ? "text-fg" : "text-fg-2 hover:text-fg",

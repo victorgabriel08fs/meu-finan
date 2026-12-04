@@ -581,3 +581,38 @@ export async function habitDetail(
     noMood: moods.length === 0,
   };
 }
+
+export type HabitDone = {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+};
+
+/**
+ * The habits marked on `day`, archived ones included (it is history), in the
+ * person's order. The join also matches the person, as the composite key.
+ */
+export async function habitsDoneOn(
+  ctx: UserContext,
+  day: string,
+  executor: Executor = db,
+): Promise<HabitDone[]> {
+  return executor
+    .select({
+      id: habits.id,
+      name: habits.name,
+      icon: habits.icon,
+      color: habits.color,
+    })
+    .from(habitChecks)
+    .innerJoin(
+      habits,
+      and(
+        eq(habits.id, habitChecks.habitId),
+        eq(habits.userId, habitChecks.userId),
+      ),
+    )
+    .where(and(eq(habitChecks.userId, ctx.userId), eq(habitChecks.day, day)))
+    .orderBy(asc(habits.sortOrder), asc(habits.createdAt));
+}

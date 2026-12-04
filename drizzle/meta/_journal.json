@@ -183,6 +183,13 @@
       "when": 1796312217225,
       "tag": "0025_bloqueio_inatividade",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796339490902,
+      "tag": "0026_assistente_diario",
+      "breakpoints": true
     }
   ]
 }

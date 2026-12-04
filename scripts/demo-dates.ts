@@ -11,3 +11,21 @@ export function condominioDate(today: LocalDate): LocalDate {
 export function condominioMonth(today: LocalDate): string {
   return iso(condominioDate(today)).slice(0, 7);
 }
+
+/**
+ * Days of Ana's Diário that the e2e reads again: yesterday, the meeting, the
+ * walk and the bad night (the same offsets as the mood notes of the demo).
+ */
+export function journalDemoDays(today: LocalDate): {
+  yesterday: string;
+  meeting: string;
+  walk: string;
+  badNight: string;
+} {
+  return {
+    yesterday: iso(addDays(today, -1)),
+    meeting: iso(addDays(today, -3)),
+    walk: iso(addDays(today, -10)),
+    badNight: iso(addDays(today, -19)),
+  };
+}

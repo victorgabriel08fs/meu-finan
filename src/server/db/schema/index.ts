@@ -8,6 +8,7 @@ export * from "./categories";
 export * from "./enums";
 export * from "./flags";
 export * from "./habits";
+export * from "./journal";
 export * from "./mood";
 export * from "./personal-goals";
 export * from "./planning";

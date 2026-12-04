@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
 
-// Assistente tabs: Resumo · Humor · Hábitos · Metas (Ana has the flag).
+// Assistente tabs: Resumo · Humor · Hábitos · Metas · Diário (Ana has the flag).
 
 const TABS = [
   { label: "Resumo", path: "/assistente" },
   { label: "Humor", path: "/assistente/humor" },
   { label: "Hábitos", path: "/assistente/habitos" },
   { label: "Metas", path: "/assistente/metas" },
+  { label: "Diário", path: "/assistente/diario" },
 ];
 
 test.describe("Ana, abas do Assistente", () => {
@@ -35,8 +36,8 @@ test.describe("Ana, abas do Assistente", () => {
       ).toBeAttached({ timeout: 30_000 });
     }
     await page.goBack();
-    await expect(page).toHaveURL(/\/assistente\/metas$/);
-    await expect(nav.getByRole("link", { name: "Metas" })).toHaveAttribute(
+    await expect(page).toHaveURL(/\/assistente\/diario$/);
+    await expect(nav.getByRole("link", { name: "Diário" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -89,6 +90,24 @@ test.describe("Ana, abas do Assistente", () => {
       expect(hits.bottom).toBe(tab.label);
       expect(hits.outside).not.toBe(tab.label);
     }
+  });
+
+  test("as 5 abas ficam numa linha a 360px", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/assistente");
+    const nav = page.getByRole("navigation", { name: "Seções do Assistente" });
+    await expect(nav.getByRole("link", { name: "Resumo" })).toBeVisible({
+      timeout: 30_000,
+    });
+    const tops: number[] = [];
+    for (const tab of TABS) {
+      const box = await nav
+        .getByRole("link", { name: tab.label })
+        .boundingBox();
+      if (!box) throw new Error(`sem caixa para ${tab.label}`);
+      tops.push(Math.round(box.y));
+    }
+    expect(new Set(tops).size).toBe(1);
   });
 
   for (const reducedMotion of ["no-preference", "reduce"] as const) {

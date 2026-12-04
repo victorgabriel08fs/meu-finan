@@ -770,6 +770,22 @@ create table personal_goal_steps (     -- etapas ordenadas; somem com a meta
   foreign key (goal_id, user_id) references personal_goals (id, user_id) on delete cascade
 );
 
+create table journal_entries (        -- página do diário (uma por pessoa e dia); fora do export por ora
+  user_id    text not null references "user"(id) on delete cascade,
+  day        date not null,            -- dia local
+  body       text check (char_length(body) between 1 and 5000),
+  went_well  text check (char_length(went_well) between 1 and 1000),
+  worried    text check (char_length(worried) between 1 and 1000),
+  grateful   text check (char_length(grateful) between 1 and 1000),
+  revision   integer not null default 1 check (revision >= 1),  -- salvamento otimista: revisão velha é conflito
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, day),
+  check (coalesce(body, went_well, worried, grateful) is not null)
+);
+-- Busca: f_unaccent(lower(concat_ws(...))) like, só nas linhas da pessoa, sem índice.
+-- O texto nunca vai a logs, Sentry nem analytics (scrub e filtro de /assistente).
+
 create table job_runs (
   id          uuid primary key,
   job         text not null,

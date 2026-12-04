@@ -2,8 +2,11 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type EmptyStateProps = {
-  /** A Lucide icon element, e.g. `<ReceiptText />` (drawn at 48px). */
-  icon: ReactNode;
+  /**
+   * A Lucide icon element, e.g. `<ReceiptText />` (drawn at 48px); left out
+   * when a card right above already shows the subject.
+   */
+  icon?: ReactNode;
   title: string;
   description: ReactNode;
   /** Next step: a primary or tonal Button. */
@@ -30,13 +33,15 @@ export function EmptyState({
         className,
       )}
     >
-      <div
-        aria-hidden="true"
-        className="flex size-22 items-center justify-center rounded-full bg-surface-2 text-fg-2 [&_svg]:size-12 [&_svg]:stroke-[1.5]"
-      >
-        {icon}
-      </div>
-      <h2 className="mt-5 text-title-3 text-balance text-fg">{title}</h2>
+      {icon ? (
+        <div
+          aria-hidden="true"
+          className="mb-5 flex size-22 items-center justify-center rounded-full bg-surface-2 text-fg-2 [&_svg]:size-12 [&_svg]:stroke-[1.5]"
+        >
+          {icon}
+        </div>
+      ) : null}
+      <h2 className="text-title-3 text-balance text-fg">{title}</h2>
       <p className="mt-2 max-w-sm text-body text-pretty text-fg-2">
         {description}
       </p>

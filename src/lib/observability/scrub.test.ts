@@ -252,4 +252,54 @@ describe("sensitive keys", () => {
       route: "/a",
     });
   });
+
+  it("removes the Diário's text, answers, search and previews, keeping metadata", () => {
+    const out = scrubEvent({
+      tags: {
+        journal: "x",
+        diario: "x",
+        body: "x",
+        wentWell: "x",
+        went_well: "x",
+        worried: "x",
+        grateful: "x",
+        answers: "x",
+        prompt: "x",
+        snippet: "x",
+        preview: "x",
+        q: "x",
+        query: "x",
+        busca: "x",
+        metadata: "ok",
+        route: "/a",
+      },
+    });
+    expect(Object.values(out.tags ?? {}).filter((v) => v === "x")).toEqual([]);
+    expect(out.tags).toMatchObject({ metadata: "ok", route: "/a" });
+    expect(out.tags?.journal).toBe("[removido]");
+    expect(out.tags?.q).toBe("[removido]");
+  });
+
+  it("keeps the allowed contexts whole", () => {
+    const out = scrubEvent({
+      contexts: {
+        os: { name: "Android" },
+        browser: { name: "Chrome", version: "130" },
+        trace: { trace_id: "abc", span_id: "def" },
+      },
+    });
+    expect(out.contexts).toEqual({
+      os: { name: "Android" },
+      browser: { name: "Chrome", version: "130" },
+      trace: { trace_id: "abc", span_id: "def" },
+    });
+  });
+
+  it("cuts the params of a database error, where the page's text travels", () => {
+    const out = scrubText(
+      'Failed query: insert into "journal_entries" ... new row for relation "journal_entries" violates check constraint "journal_entries_not_empty" params: 2026-12-03,Querido diário hoje foi difícil',
+    );
+    expect(out).not.toContain("Querido diário");
+    expect(out).not.toContain("difícil");
+  });
 });

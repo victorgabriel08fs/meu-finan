@@ -96,6 +96,8 @@ export const NOT_EXPORTED_USER_TABLES: Record<string, string> = {
   habit_checks: "Marcações dos hábitos: idem.",
   habits:
     "Hábitos: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
+  journal_entries:
+    "Diário: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
   mood_entries:
     "Humor: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
   personal_goal_steps: "Etapas das metas pessoais: idem.",
