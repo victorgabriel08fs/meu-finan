@@ -53,6 +53,7 @@ import {
   goals,
   habitChecks,
   habits,
+  journalEntries,
   marketRates,
   moodEntries,
   notifications,
@@ -97,7 +98,7 @@ import {
   accessLinkUrl,
   createAccessToken,
 } from "../src/server/security/access-token";
-import { condominioDate } from "./demo-dates";
+import { condominioDate, journalDemoDays } from "./demo-dates";
 
 const ENV_FILE = ".env.local";
 const DEMO_EMAIL = "demo@meu-finan.local";
@@ -725,6 +726,7 @@ async function main(): Promise<void> {
   await seedMood(ctx);
   await seedHabits(ctx);
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
+  await seedJournal(ctx);
 
   // Tips -----------------------------------------------------------------------
   // Off for every account (Ana, Bruno, Dani and the pending invite) with --sem-dicas.
@@ -1726,3 +1728,50 @@ main().catch(async (error: unknown) => {
   await closeDatabase().catch(() => {});
   process.exit(1);
 });
+
+/**
+ * Ana's Diário: seven pages over the last four weeks, none today (so the
+ * Resumo invites writing and the e2e writes today). Plain inserts through
+ * `db`, outside any transaction, as the habits.
+ */
+async function seedJournal(ctx: Awaited<ReturnType<typeof getUserContext>>) {
+  const days = journalDemoDays(ctx.today);
+  const dayAgo = (offset: number) => iso(addDays(ctx.today, -offset));
+  const beach = [
+    "Fim de semana na praia com a Carla e o Léo. Saímos cedo no sábado, pegamos a estrada sem trânsito e chegamos a tempo de ver o sol ainda baixo. A casa que alugamos era simples, mas tinha uma varanda com rede e dava para ouvir o mar a noite inteira.",
+    "No sábado ficamos quase o dia todo na areia. Li metade do livro que estava parado havia meses, entrei no mar umas cinco vezes e almoçamos peixe frito num quiosque que o Léo conhecia. À tarde caminhamos até o farol e voltamos com o céu já alaranjado. Fazia tempo que eu não passava um dia inteiro sem olhar o celular.",
+    "No domingo choveu de manhã, então ficamos jogando cartas e cozinhando juntos. Voltei para casa cansada, com a pele ardendo um pouco e a sensação boa de ter descansado de verdade. Quero repetir antes do fim do ano, talvez num feriado, e desta vez reservar a casa com mais antecedência para não pagar tão caro.",
+  ].join("\n\n");
+  await db.insert(journalEntries).values(
+    [
+      {
+        day: days.yesterday,
+        body: "Dia corrido, mas terminei o relatório antes do prazo. À noite fiz uma sopa e liguei para a minha mãe.",
+        wentWell: "Entreguei o relatório.",
+        worried: "A conta do cartão deste mês.",
+        grateful: "A conversa com a minha mãe.",
+      },
+      {
+        day: days.meeting,
+        body: "A reunião de planejamento foi difícil. Senti que não consegui explicar a proposta. Amanhã vou reescrever os slides com calma.",
+        worried: "Se a proposta vai ser aprovada.",
+      },
+      { day: dayAgo(6), grateful: "Café da manhã sem pressa." },
+      {
+        day: days.walk,
+        body: "Caminhada no parque depois do almoço. Voltei com a cabeça mais leve e resolvi o problema do orçamento da viagem.",
+        wentWell: "A caminhada.",
+      },
+      {
+        day: dayAgo(14),
+        body: "Fui ao mercado com lista e gastei menos do que esperava.",
+      },
+      {
+        day: days.badNight,
+        body: "Dormi mal de novo. Muita coisa na cabeça. Vou tentar desligar o celular mais cedo.",
+        worried: "O sono.",
+      },
+      { day: dayAgo(27), body: beach },
+    ].map((entry) => ({ userId: ctx.userId, revision: 1, ...entry })),
+  );
+}
