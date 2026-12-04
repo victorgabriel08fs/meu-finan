@@ -10,6 +10,7 @@ import {
 type RouteTabsProps = {
   items: SegmentedLink[];
   ariaLabel: string;
+  fit?: "equal" | "content";
   className?: string;
 };
 
@@ -20,13 +21,19 @@ type RouteTabsProps = {
  * wrap it in <Suspense> with `<SegmentedLinks activeHref={null} />` as the
  * fallback.
  */
-export function RouteTabs({ items, ariaLabel, className }: RouteTabsProps) {
+export function RouteTabs({
+  items,
+  ariaLabel,
+  fit,
+  className,
+}: RouteTabsProps) {
   const active = activeHrefOf(items, usePathname());
   return (
     <SegmentedLinks
       items={items}
       activeHref={active}
       ariaLabel={ariaLabel}
+      fit={fit}
       className={className}
     />
   );
