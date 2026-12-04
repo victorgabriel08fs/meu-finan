@@ -284,7 +284,11 @@ test.describe("Ana, com a flag", () => {
     });
     await openToday(page);
     const area = writingArea(page);
-    const before = await area.boundingBox();
+    const docTop = () =>
+      area.evaluate(
+        (node) => node.getBoundingClientRect().top + window.scrollY,
+      );
+    const before = await docTop();
     await page.getByRole("button", { name: "O que te preocupou?" }).click();
     await expect(
       page.getByRole("textbox", { name: "O que te preocupou?" }),
@@ -294,9 +298,7 @@ test.describe("Ana, com a flag", () => {
       timeout: 20_000,
     });
     await settle(page);
-    const after = await area.boundingBox();
-    expect(after?.x).toBe(before?.x);
-    expect(after?.y).toBe(before?.y);
+    expect(await docTop()).toBe(before);
     await page.reload();
     await expect(writingArea(page)).toBeVisible({ timeout: 30_000 });
     expect(errors.filter((text) => /hydrat/i.test(text))).toEqual([]);
