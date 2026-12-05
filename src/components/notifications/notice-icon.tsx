@@ -1,12 +1,17 @@
 import {
   Banknote,
   Bell,
+  BookOpen,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   ChartColumn,
+  Compass,
   Handshake,
+  ListChecks,
   PiggyBank,
   ReceiptText,
+  Smile,
   Sun,
   TrendingUp,
   Trophy,
@@ -33,6 +38,11 @@ const ICONS: Record<NoticeIconName, ComponentType<{ className?: string }>> = {
   "piggy-bank": PiggyBank,
   trophy: Trophy,
   "trending-up": TrendingUp,
+  "calendar-check": CalendarCheck,
+  smile: Smile,
+  "list-checks": ListChecks,
+  "book-open": BookOpen,
+  compass: Compass,
 };
 
 // Whole class names, so Tailwind sees them (doc 02 §3.1 tokens, both themes).

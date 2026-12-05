@@ -4,9 +4,12 @@
 // one to once a day: `{evento}:{data local}`, claimed before sending. Every
 // function takes the person's id and filters by it, ids received included.
 import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { ASSISTANT_REMINDERS } from "@/lib/notifications/assistant";
 import { REMINDER_EVENTS } from "@/lib/notifications/events";
 import { db, type Executor } from "@/server/db/client";
 import {
+  ASSISTANT_NOTIFICATION_TYPES,
+  type AssistantNotificationType,
   type NotificationPayload,
   type NotificationType,
   notifications,
@@ -19,9 +22,15 @@ export type ReminderPayload = Extract<
   { type: ReminderNotificationType }
 >;
 
+/** A notice of the Assistente (src/server/assistant-reminders.ts). */
+export type AssistantPayload = Extract<
+  NotificationPayload,
+  { type: AssistantNotificationType }
+>;
+
 /** `weekly_summary:2026-11-09`. */
 export function reminderDedupeKey(
-  type: ReminderNotificationType,
+  type: ReminderNotificationType | AssistantNotificationType,
   date: string,
 ): string {
   return `${type}:${date}`;
@@ -33,7 +42,7 @@ export function reminderDedupeKey(
  */
 export async function claimNotification(
   userId: string,
-  payload: ReminderPayload,
+  payload: ReminderPayload | AssistantPayload,
   executor: Executor = db,
 ): Promise<string | null> {
   const [row] = await executor
@@ -81,6 +90,44 @@ export async function todaysReminderKeys(
       ),
     );
   return new Set(rows.map((row) => row.dedupeKey));
+}
+
+/** The dedupe keys of the Assistente's notices the person already got for `date`. */
+export async function todaysAssistantKeys(
+  userId: string,
+  date: string,
+  executor: Executor = db,
+): Promise<Set<string>> {
+  const rows = await executor
+    .select({ dedupeKey: notifications.dedupeKey })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        inArray(
+          notifications.dedupeKey,
+          ASSISTANT_REMINDERS.map((reminder) =>
+            reminderDedupeKey(reminder, date),
+          ),
+        ),
+      ),
+    );
+  return new Set(rows.map((row) => row.dedupeKey));
+}
+
+/** Erases the Assistente's notices of the person (the revocation, with its `tx`). */
+export async function deleteAssistantNotifications(
+  userId: string,
+  executor: Executor = db,
+): Promise<void> {
+  await executor
+    .delete(notifications)
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        inArray(notifications.type, [...ASSISTANT_NOTIFICATION_TYPES]),
+      ),
+    );
 }
 
 /**
