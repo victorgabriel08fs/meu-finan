@@ -179,3 +179,24 @@ export function weekDirection(prev: string | null, next: string) {
   if (prev === null || prev === next) return 0;
   return next > prev ? 1 : -1;
 }
+
+/** Consent: the shield's outline draws while its ring grows behind it. */
+export const CONSENT_HERO_DRAW_MS = 560;
+export const CONSENT_HERO_RING_MS = 700;
+/** The lists' items rise one after the other. */
+export const CONSENT_ITEM_STAGGER_MS = 60;
+export const CONSENT_ITEM_RISE_PX = 12;
+export const CONSENT_ITEM_STAGGER_MAX = 10;
+/** Sending without ticking the box: it shakes once, sideways. */
+export const CONSENT_NUDGE_MS = 360;
+export const CONSENT_NUDGE_PX = 6;
+/** How long "Autorizado" shows before the Assistente opens. */
+export const CONSENT_GRANTED_MS = 900;
+/** Revoking: the counts roll to zero, then the status crossfades. */
+export const REVOKE_SWAP_MS = 320;
+export const REVOKE_COUNT_STAGGER_MS = 60;
+
+/** Keyframes of the nudge: ±px, three cycles, back to rest. */
+export function nudgeKeyframes(px: number): number[] {
+  return [0, -px, px, -px, px, -px, px, 0];
+}
