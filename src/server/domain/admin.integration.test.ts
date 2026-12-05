@@ -870,6 +870,10 @@ describe("deleting an account", () => {
     await m.db
       .insert(s.journalEntries)
       .values({ userId: rui, day: "2026-10-01", body: "Dia cansativo." });
+    // A focus of the week (sensitive: it goes with the account).
+    await m.db
+      .insert(s.weeklyFocus)
+      .values({ userId: rui, weekStart: "2026-09-28", focus: "Descansar" });
     // A habit and its mark (sensitive: they go with the account).
     const [habit] = await m.db
       .insert(s.habits)

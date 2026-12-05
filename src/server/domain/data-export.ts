@@ -103,6 +103,8 @@ export const NOT_EXPORTED_USER_TABLES: Record<string, string> = {
   personal_goal_steps: "Etapas das metas pessoais: idem.",
   personal_goals:
     "Metas pessoais: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
+  weekly_focus:
+    "Foco da semana do Assistente: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
 };
 
 // Every column except user_id (and the secrets, where a table has them).
