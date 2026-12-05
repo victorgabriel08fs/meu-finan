@@ -204,6 +204,13 @@
       "when": 1796480390831,
       "tag": "0028_assistente_consentimento",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796487183444,
+      "tag": "0029_assistente_avisos",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@
 export * from "./accounts";
 export * from "./admin";
 export * from "./assistant-consent";
+export * from "./assistant-reminders";
 export * from "./auth";
 export * from "./categories";
 export * from "./enums";

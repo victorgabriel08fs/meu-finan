@@ -162,6 +162,20 @@ export const REMINDER_NOTIFICATION_TYPES = [
 export type ReminderNotificationType =
   (typeof REMINDER_NOTIFICATION_TYPES)[number];
 
+/**
+ * The Assistente's notices, one per person per day each (repeats
+ * ASSISTANT_REMINDERS of src/lib/notifications/assistant.ts: the schema
+ * imports nothing from lib).
+ */
+export const ASSISTANT_NOTIFICATION_TYPES = [
+  "assistant_weekly_review",
+  "assistant_mood",
+  "assistant_habits",
+  "assistant_journal",
+] as const;
+export type AssistantNotificationType =
+  (typeof ASSISTANT_NOTIFICATION_TYPES)[number];
+
 /** What a group (ADR-13, doc 01 §11.11) tells its members. */
 export const SHARE_NOTIFICATION_TYPES = [
   "share_invite",
@@ -184,6 +198,7 @@ export const NOTIFICATION_TYPES = [
   "goal_reached",
   "insight",
   ...REMINDER_NOTIFICATION_TYPES,
+  ...ASSISTANT_NOTIFICATION_TYPES,
   ...SHARE_NOTIFICATION_TYPES,
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
