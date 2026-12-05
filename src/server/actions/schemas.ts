@@ -1,6 +1,12 @@
 // Zod building blocks shared by the Server Actions.
 import { z } from "zod";
 import {
+  type AssistantReminderSettings,
+  HABITS_REMINDER_HOURS,
+  JOURNAL_REMINDER_HOURS,
+  MOOD_REMINDER_HOURS,
+} from "@/lib/notifications/assistant";
+import {
   REMINDER_EVENTS,
   type ReminderEvent,
 } from "@/lib/notifications/events";
@@ -103,3 +109,31 @@ export const notificationPreferencesSchema = z.strictObject({
   billsLeadDays: z.custom<BillsLeadDays>(isLeadDays),
   showAmounts: z.boolean(),
 }) satisfies z.ZodType<NotificationPreferences>;
+
+/** One of the offered hours, nothing else. */
+function hourOf<const T extends readonly [number, ...number[]]>(hours: T) {
+  return z.union(
+    hours.map((hour) => z.literal(hour)) as unknown as readonly [
+      z.ZodLiteral<T[number]>,
+      ...z.ZodLiteral<T[number]>[],
+    ],
+    { error: "Escolha um dos horários." },
+  );
+}
+
+/** The whole choice of the Assistente's notices, as the Server Action receives it. */
+export const assistantReminderSettingsSchema = z.strictObject({
+  weeklyReview: z.boolean(),
+  mood: z.strictObject({
+    on: z.boolean(),
+    hour: hourOf(MOOD_REMINDER_HOURS),
+  }),
+  habits: z.strictObject({
+    on: z.boolean(),
+    hour: hourOf(HABITS_REMINDER_HOURS),
+  }),
+  journal: z.strictObject({
+    on: z.boolean(),
+    hour: hourOf(JOURNAL_REMINDER_HOURS),
+  }),
+}) satisfies z.ZodType<AssistantReminderSettings>;

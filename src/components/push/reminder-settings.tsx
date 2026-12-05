@@ -11,7 +11,7 @@ import {
   Sunrise,
   TrendingUp,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/app/section-header";
 import { SettingRow } from "@/components/app/setting-row";
@@ -164,6 +164,8 @@ type ReminderListProps = {
   nonBusinessDue?: boolean;
   /** The flag central_notificacoes, read on the server: the notices reach the bell. */
   bell?: boolean;
+  /** The Assistente's notices, between Avisos and Privacidade (when they show). */
+  assistant?: ReactNode;
   onChange: (next: NotificationPreferences) => void;
 };
 
@@ -174,6 +176,7 @@ export function ReminderList({
   devices,
   nonBusinessDue = false,
   bell = false,
+  assistant,
   onChange,
 }: ReminderListProps) {
   const ids = useId();
@@ -247,6 +250,8 @@ export function ReminderList({
         </p>
       </section>
 
+      {assistant}
+
       <section aria-labelledby="notificacoes-privacidade">
         <SectionHeader id="notificacoes-privacidade" title="Privacidade" />
         <div className="overflow-hidden rounded-2xl bg-surface shadow-card">
@@ -283,6 +288,7 @@ export function ReminderSettings({
   devices,
   nonBusinessDue = false,
   bell = false,
+  assistant,
 }: {
   initial: NotificationPreferences;
   monthStartDay: number;
@@ -291,6 +297,8 @@ export function ReminderSettings({
   nonBusinessDue?: boolean;
   /** The flag central_notificacoes, read on the server. */
   bell?: boolean;
+  /** The Assistente's section, between Avisos and Privacidade. */
+  assistant?: ReactNode;
 }) {
   const [preferences, setPreferences] = useState(initial);
   const saved = useRef(initial);
@@ -314,6 +322,7 @@ export function ReminderSettings({
       devices={devices}
       nonBusinessDue={nonBusinessDue}
       bell={bell}
+      assistant={assistant}
       onChange={(next) => void change(next)}
     />
   );
