@@ -810,6 +810,17 @@ create table weekly_focus (           -- foco de uma semana do Assistente (um po
 -- Só a semana atual e a próxima aceitam escrita; último salvamento vence (insert ... on conflict).
 -- Dado sensível: o texto nunca vai a logs, Sentry nem analytics (scrub e filtro de /assistente).
 
+create table impulse_marks (           -- gasto marcado como impulso ou não (só o que a pessoa marcou); no export; apagado na revogação, com a conta e com a transação
+  user_id        text not null references "user"(id) on delete cascade,
+  transaction_id uuid not null references transactions(id) on delete cascade,
+  impulse        boolean not null,     -- true: "Foi impulso"; false: "Não foi" (o gasto sai dos padrões)
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  primary key (user_id, transaction_id)
+);
+create index impulse_marks_transaction_id on impulse_marks (transaction_id);
+-- Os padrões de gasto pequeno (horário, sequência, humor, energia, dia da semana) são calculados na hora, nunca gravados.
+
 create table assistant_consents (    -- autorização do Assistente (LGPD art. 11, I); uma linha por pessoa
   user_id    text primary key references "user"(id) on delete cascade,
   version    date not null,            -- ASSISTANT_CONSENT_VERSION do texto autorizado
@@ -822,7 +833,7 @@ create table assistant_consents (    -- autorização do Assistente (LGPD art. 1
 -- Sem nenhuma informação da área. Autorizar de novo limpa revoked_at e atualiza granted_at e version.
 -- Gate no servidor: com a flag e sem linha ativa na versão atual, as páginas de /assistente/* vão para /assistente/autorizar
 -- (`requireAssistant`) e as actions do Assistente recusam (`assistantAction`, ASSISTANT_CONSENT_REQUIRED).
--- Revogar (`revokeAssistantConsent`, digitando "apagar") apaga numa transação as oito tabelas do Assistente da pessoa,
+-- Revogar (`revokeAssistantConsent`, digitando "apagar") apaga numa transação as nove tabelas do Assistente da pessoa,
 -- marca revoked_at e não mexe em finanças; funciona mesmo com a flag desligada. Sem registro na Atividade da administração.
 -- Exportar: `assistant` entra em prumo-dados.json sempre que houver linha de autorização ou registros da área.
 
