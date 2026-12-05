@@ -786,6 +786,19 @@ create table journal_entries (        -- página do diário (uma por pessoa e di
 -- Busca: f_unaccent(lower(concat_ws(...))) like, só nas linhas da pessoa, sem índice.
 -- O texto nunca vai a logs, Sentry nem analytics (scrub e filtro de /assistente).
 
+create table weekly_focus (           -- foco de uma semana do Assistente (um por pessoa e semana); fora do export por ora
+  user_id    text not null references "user"(id) on delete cascade,
+  week_start date not null,            -- a segunda-feira da semana a que o foco se refere
+  focus      text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, week_start),
+  check (extract(isodow from week_start) = 1),
+  check (char_length(focus) between 1 and 140)
+);
+-- Só a semana atual e a próxima aceitam escrita; último salvamento vence (insert ... on conflict).
+-- Dado sensível: o texto nunca vai a logs, Sentry nem analytics (scrub e filtro de /assistente).
+
 create table job_runs (
   id          uuid primary key,
   job         text not null,
