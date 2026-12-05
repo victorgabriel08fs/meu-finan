@@ -9,6 +9,8 @@ const empty: WeekHighlightsInput = {
   habits: { done: 0, target: 0 },
   mood: { average: null, recorded: 0 },
   previousMood: { average: null, recorded: 0 },
+  sleep: { averageMinutes: null, recorded: 0 },
+  previousSleep: { averageMinutes: null, recorded: 0 },
   goalsCompleted: [],
   stepsDone: 0,
   journalDays: 0,
@@ -105,5 +107,58 @@ describe("weekHighlights", () => {
       "journal_days",
     ]);
     expect(ids({ journalDays: 2 })).toEqual([]);
+  });
+});
+
+describe("sleep highlights", () => {
+  const nights = (averageMinutes: number, recorded = 4) => ({
+    averageMinutes,
+    recorded,
+  });
+
+  it("says a change of 30 minutes or more per night, neutrally", () => {
+    const [more] = weekHighlights({
+      ...empty,
+      sleep: nights(460),
+      previousSleep: nights(420),
+    });
+    expect(more).toEqual({
+      id: "sleep_more",
+      tone: "neutral",
+      text: "Você dormiu em média 40 min a mais por noite que na semana anterior.",
+    });
+    const [less] = weekHighlights({
+      ...empty,
+      sleep: nights(350),
+      previousSleep: nights(420),
+    });
+    expect(less?.id).toBe("sleep_less");
+    expect(less?.text).toBe(
+      "Você dormiu em média 1h10 a menos por noite que na semana anterior.",
+    );
+  });
+
+  it("needs 30 minutes and 3 nights in each week", () => {
+    expect(ids({ sleep: nights(449.4), previousSleep: nights(420) })).toEqual(
+      [],
+    );
+    expect(ids({ sleep: nights(480, 2), previousSleep: nights(420) })).toEqual(
+      [],
+    );
+    expect(ids({ sleep: nights(480), previousSleep: nights(420, 2) })).toEqual(
+      [],
+    );
+  });
+
+  it("comes after the other subjects but before the Diário", () => {
+    expect(
+      ids({
+        sleep: nights(480),
+        previousSleep: nights(420),
+        journalDays: 4,
+        stepsDone: 1,
+        habits: { done: 7, target: 7 },
+      }),
+    ).toEqual(["habits_all", "steps_done", "sleep_more"]);
   });
 });

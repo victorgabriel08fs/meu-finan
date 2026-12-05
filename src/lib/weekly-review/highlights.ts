@@ -3,10 +3,12 @@
  * Only percentages and counts (privacy mode), never a judgement.
  */
 import { formatMoodAverage } from "@/lib/mood/levels";
+import { formatSleepDelta } from "@/lib/sleep/rules";
 import {
   WEEK_CHANGE_MIN,
   WEEK_MOOD_CHANGE_MIN,
   WEEK_MOOD_MIN_DAYS,
+  WEEK_SLEEP_CHANGE_MIN,
   type WeekPhase,
 } from "./week";
 
@@ -25,6 +27,8 @@ export type WeekHighlightId =
   | "spending_down"
   | "mood_down"
   | "spending_up"
+  | "sleep_more"
+  | "sleep_less"
   | "journal_days";
 
 export type WeekHighlight = {
@@ -42,12 +46,15 @@ export type WeekHighlightsInput = {
   habits: { done: number; target: number };
   mood: { average: number | null; recorded: number };
   previousMood: { average: number | null; recorded: number };
+  /** Average minutes slept per night and nights recorded. */
+  sleep: { averageMinutes: number | null; recorded: number };
+  previousSleep: { averageMinutes: number | null; recorded: number };
   goalsCompleted: readonly { name: string }[];
   stepsDone: number;
   journalDays: number;
 };
 
-type Group = "money" | "habits" | "mood" | "goals" | "journal";
+type Group = "money" | "habits" | "mood" | "sleep" | "goals" | "journal";
 
 /** Fraction of the target that counts as "most" of the habits. */
 const HABITS_MOST = 0.6;
@@ -65,7 +72,7 @@ export function weekHighlights(input: WeekHighlightsInput): WeekHighlight[] {
     text: string,
   ) => candidates.push({ group, id, tone, text });
 
-  const { budget, habits, mood, previousMood } = input;
+  const { budget, habits, mood, previousMood, sleep, previousSleep } = input;
   const moodComparable =
     mood.average !== null &&
     previousMood.average !== null &&
@@ -76,6 +83,18 @@ export function weekHighlights(input: WeekHighlightsInput): WeekHighlight[] {
     ? Math.round(
         ((mood.average as number) - (previousMood.average as number)) * 100,
       ) / 100
+    : 0;
+  const sleepComparable =
+    sleep.averageMinutes !== null &&
+    previousSleep.averageMinutes !== null &&
+    sleep.recorded >= WEEK_MOOD_MIN_DAYS &&
+    previousSleep.recorded >= WEEK_MOOD_MIN_DAYS;
+  // Rounded to the minute before comparing.
+  const sleepDelta = sleepComparable
+    ? Math.round(
+        (sleep.averageMinutes as number) -
+          (previousSleep.averageMinutes as number),
+      )
     : 0;
   const spendingChange =
     !budget && past && input.previousSpentCents > 0
@@ -176,6 +195,22 @@ export function weekHighlights(input: WeekHighlightsInput): WeekHighlight[] {
       "spending_up",
       "neutral",
       `Você gastou ${pct(spendingChange)}% mais que na semana anterior.`,
+    );
+  }
+  if (sleepComparable && sleepDelta >= WEEK_SLEEP_CHANGE_MIN) {
+    add(
+      "sleep",
+      "sleep_more",
+      "neutral",
+      `Você dormiu em média ${formatSleepDelta(sleepDelta)} a mais por noite que na semana anterior.`,
+    );
+  }
+  if (sleepComparable && sleepDelta <= -WEEK_SLEEP_CHANGE_MIN) {
+    add(
+      "sleep",
+      "sleep_less",
+      "neutral",
+      `Você dormiu em média ${formatSleepDelta(sleepDelta)} a menos por noite que na semana anterior.`,
     );
   }
   if (input.journalDays >= JOURNAL_MIN_DAYS) {
