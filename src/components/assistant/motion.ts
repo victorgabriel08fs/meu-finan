@@ -156,3 +156,26 @@ export const MARK_FADE_MS = 200;
 export const MARK_FADE_DELAY_MS = 80;
 /** Search results swap by crossfade. */
 export const RESULTS_SWAP_MS = 160;
+
+/** Weekly review: switching weeks, the new one enters from its side. */
+export const WEEK_SLIDE_PX = 24;
+export const WEEK_ENTER_MS = 320;
+/** "Dia a dia": columns staggered, bars grow, then the mood pops. */
+export const STRIP_COLUMN_STAGGER_MS = 50;
+export const STRIP_BAR_GROW_MS = 600;
+export const STRIP_ICON_DELAY_MS = 250;
+/** Highlights enter one after the other. */
+export const HIGHLIGHT_STAGGER_MS = 120;
+/** The line under "Seu foco nesta semana" grows. */
+export const FOCUS_LINE_MS = 360;
+/** The focus form crossfades into the saved view. */
+export const FOCUS_SAVED_MS = 240;
+export const SUGGESTION_STAGGER_MS = 50;
+/** Bars of the mood's distribution, one level after the other. */
+export const DISTRIBUTION_STAGGER_MS = 60;
+
+/** Direction of a week change: 1 to a later week, -1 to an earlier, 0 none. */
+export function weekDirection(prev: string | null, next: string) {
+  if (prev === null || prev === next) return 0;
+  return next > prev ? 1 : -1;
+}

@@ -7,6 +7,7 @@ import {
   staggerDelay,
   tabDirection,
   tabIndexOf,
+  weekDirection,
 } from "./motion";
 
 describe("staggerDelay", () => {
@@ -62,5 +63,14 @@ describe("tabs", () => {
     expect(tabDirection(2, 0)).toBe(-1);
     expect(tabDirection(1, 1)).toBe(0);
     expect(tabDirection(null, 1)).toBe(0);
+  });
+});
+
+describe("weekDirection", () => {
+  it("points to the side the week lies on", () => {
+    expect(weekDirection("2026-11-23", "2026-11-30")).toBe(1);
+    expect(weekDirection("2026-11-30", "2026-11-23")).toBe(-1);
+    expect(weekDirection("2026-11-30", "2026-11-30")).toBe(0);
+    expect(weekDirection(null, "2026-11-30")).toBe(0);
   });
 });
