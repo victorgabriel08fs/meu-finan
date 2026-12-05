@@ -779,3 +779,56 @@ export async function paidExpensesByMainCategoryDay(
   }
   return byCategory;
 }
+
+export type CategoryDayExpense = {
+  categoryId: string | null;
+  parentId: string | null;
+  day: string;
+  /** −Σ paid amounts (refunds may make it negative). */
+  cents: number;
+};
+
+/**
+ * Paid expenses per category (with its parent) and day, from `start` to
+ * `end` (inclusive), as the Calendário counts them (card purchases on their
+ * purchase date; transfers and adjustments are other kinds). Uncategorized
+ * expenses come with a null category. The weekly review's budget.
+ */
+export async function paidExpensesByCategoryDay(
+  ctx: UserContext,
+  start: string,
+  end: string,
+): Promise<CategoryDayExpense[]> {
+  return db
+    .select({
+      categoryId: transactions.categoryId,
+      parentId: categories.parentId,
+      day: transactions.occurredOn,
+      cents:
+        sql<number>`coalesce(-sum(${transactions.amountCents}), 0)`.mapWith(
+          Number,
+        ),
+    })
+    .from(transactions)
+    .leftJoin(
+      categories,
+      and(
+        eq(categories.id, transactions.categoryId),
+        eq(categories.userId, ctx.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(transactions.userId, ctx.userId),
+        isNull(transactions.deletedAt),
+        eq(transactions.kind, "expense"),
+        eq(transactions.status, "paid"),
+        between(transactions.occurredOn, start, end),
+      ),
+    )
+    .groupBy(
+      transactions.categoryId,
+      categories.parentId,
+      transactions.occurredOn,
+    );
+}

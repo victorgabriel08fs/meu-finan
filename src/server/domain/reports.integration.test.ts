@@ -430,6 +430,24 @@ describe("dailySpending (Calendário)", () => {
     expect([...paid.values()].every((cents) => cents > 0)).toBe(true);
   });
 
+  it("paidExpensesByCategoryDay splits the same paid total by category", async () => {
+    const range = d.context.resolvePeriod(ctx, "2026-10");
+    const rows = await d.reports.paidExpensesByCategoryDay(
+      ctx,
+      range.start,
+      range.end,
+    );
+    const byDay = new Map<string, number>();
+    for (const row of rows) {
+      byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.cents);
+    }
+    const paid = await d.reports.paidExpensesByDay(ctx, range.start, range.end);
+    for (const [day, cents] of paid) expect(byDay.get(day)).toBe(cents);
+    // Pending expenses, transfers and other people's rows stay out.
+    expect(rows.reduce((sum, row) => sum + row.cents, 0)).toBe(8_740);
+    expect(rows.every((row) => row.day >= range.start)).toBe(true);
+  });
+
   it("lists one day's expenses for the day sheet", async () => {
     const { items } = await d.transactions.listTransactions(ctx, {
       start: "2026-10-14",

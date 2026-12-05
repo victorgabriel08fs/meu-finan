@@ -51,8 +51,10 @@ import {
 import {
   type HabitCalendarDay,
   type HabitStats,
+  type HabitWeek,
   habitCalendar,
   habitStats,
+  habitWeek,
 } from "@/lib/habits/stats";
 import { db, type Executor } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
@@ -615,4 +617,46 @@ export async function habitsDoneOn(
     )
     .where(and(eq(habitChecks.userId, ctx.userId), eq(habitChecks.day, day)))
     .orderBy(asc(habits.sortOrder), asc(habits.createdAt));
+}
+
+export type HabitWeekProgress = {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  weekly: boolean;
+  week: HabitWeek;
+};
+
+/**
+ * The active habits' week starting `monday` (the weekly review), in the
+ * person's order; habits created after that week stay out. Uses each habit's
+ * current frequency (its history is not kept) and leaves archived habits out,
+ * so an old week may read a little differently from how it was.
+ */
+export async function habitsWeekProgress(
+  ctx: UserContext,
+  monday: string,
+): Promise<HabitWeekProgress[]> {
+  const active = await listHabits(ctx, { archived: false });
+  const checks = await loadChecks(
+    ctx,
+    active.map((habit) => habit.id),
+  );
+  return active
+    .map((habit) => ({
+      id: habit.id,
+      name: habit.name,
+      icon: habit.icon,
+      color: habit.color,
+      weekly: habit.frequency.kind === "weekly",
+      week: habitWeek({
+        frequency: habit.frequency,
+        startsOn: habit.startsOn,
+        checks: checks.get(habit.id) ?? [],
+        today: ctx.todayIso,
+        monday,
+      }),
+    }))
+    .filter((habit) => habit.week.target > 0);
 }
