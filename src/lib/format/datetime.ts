@@ -5,6 +5,7 @@ import {
   daysBetween,
   iso,
   localDateIn,
+  parse,
 } from "@/lib/finance/dates";
 import { relativeDayLabel, shortDateLabel } from "./date";
 
@@ -77,4 +78,14 @@ export function deadlineLabel(
   if (diff === 1) return `amanhã, ${clock}`;
   if (diff === -1) return `ontem, ${clock}`;
   return `${WEEKDAYS[dayOfWeek(day)]}, ${shortDateLabel(iso(day))}, ${clock}`;
+}
+
+/**
+ * The instant local midnight of `day` begins in the time zone (daylight
+ * saving included), to filter timestamps by local days without the
+ * database's time zone data.
+ */
+export function localDayStart(day: string, timeZone: string): Date {
+  const { year, month, day: date } = parse(day);
+  return new Date(new TZDate(year, month - 1, date, timeZone).getTime());
 }

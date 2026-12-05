@@ -3,6 +3,7 @@ import {
   clockLabel,
   deadlineLabel,
   localDayOf,
+  localDayStart,
   pastMomentLabel,
 } from "./datetime";
 
@@ -48,5 +49,23 @@ describe("deadlineLabel", () => {
     ["2026-10-10T13:00:00Z", "sáb, 10/out, 10:00"],
   ])("%s → %s", (at, label) => {
     expect(deadlineLabel(at, NOW)).toBe(label);
+  });
+});
+
+describe("localDayStart", () => {
+  it("is local midnight in São Paulo", () => {
+    expect(localDayStart("2026-11-30", "America/Sao_Paulo").toISOString()).toBe(
+      "2026-11-30T03:00:00.000Z",
+    );
+  });
+
+  it("follows daylight saving", () => {
+    // New York: EDT (−4) until 1 Nov 2026, EST (−5) from then on.
+    expect(localDayStart("2026-10-31", "America/New_York").toISOString()).toBe(
+      "2026-10-31T04:00:00.000Z",
+    );
+    expect(localDayStart("2026-11-02", "America/New_York").toISOString()).toBe(
+      "2026-11-02T05:00:00.000Z",
+    );
   });
 });
