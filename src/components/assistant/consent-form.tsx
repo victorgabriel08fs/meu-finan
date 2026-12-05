@@ -172,8 +172,8 @@ export function ConsentForm({
               />
               <span>
                 Autorizo o Prumo a guardar e usar meu humor, sono e energia,
-                hábitos, metas pessoais, diário e foco da semana só para me
-                mostrar o Assistente.
+                hábitos, metas pessoais, diário, foco da semana e as marcações
+                de gasto por impulso só para me mostrar o Assistente.
               </span>
             </label>
           </m.div>

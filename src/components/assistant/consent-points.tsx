@@ -14,6 +14,7 @@ import {
   Smile,
   Target,
   Undo2,
+  Zap,
 } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
 import {
@@ -36,6 +37,10 @@ const GROUPS: { title: string; points: Point[] }[] = [
       {
         icon: Moon,
         text: "As horas e a qualidade do sono e a energia de cada dia",
+      },
+      {
+        icon: Zap,
+        text: "Os gastos que você marcar como impulso, se quiser marcar",
       },
       {
         icon: ListChecks,
