@@ -1,0 +1,338 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { addDays, dayOfWeek, iso, parse } from "./dates";
+import {
+  classifyExpenses,
+  IMPULSE_PATTERN_MAX,
+  type ImpulseExpense,
+  type ImpulsePatternsInput,
+  impulsePatterns,
+  isLateHour,
+  lateNights,
+  SMALL_MAX_CENTS,
+  SMALL_MIN_CENTS,
+  smallExpenseLimit,
+} from "./impulse-patterns";
+
+// 90 days; the first half ends on 2026-08-21.
+const FROM = "2026-07-08";
+const TO = "2026-10-05";
+
+function day(offset: number): string {
+  return iso(addDays(parse(FROM), offset));
+}
+
+let next = 0;
+/** An expense entered at `time` ("23:10") on its own day; null: no time. */
+function expense(
+  date: string,
+  time: string | null,
+  cents = 3000,
+  categoryId: string | null = "food",
+): ImpulseExpense {
+  next += 1;
+  if (time === null) {
+    return {
+      id: `e${String(next).padStart(5, "0")}`,
+      date,
+      cents,
+      categoryId,
+      createdAtMs: null,
+      localHour: null,
+    };
+  }
+  const [hour, minute, second = "00"] = time.split(":");
+  return {
+    id: `e${String(next).padStart(5, "0")}`,
+    date,
+    cents,
+    categoryId,
+    createdAtMs: Date.parse(`${date}T${hour}:${minute}:${second}Z`),
+    localHour: Number(hour),
+  };
+}
+
+function input(
+  expenses: ImpulseExpense[],
+  extra: Partial<ImpulsePatternsInput> = {},
+): ImpulsePatternsInput {
+  return {
+    from: FROM,
+    to: TO,
+    expenses,
+    excluded: new Set(),
+    moods: [],
+    energy: [],
+    ...extra,
+  };
+}
+
+/** One expense at noon every 3rd day: 30 small ones, no pattern. */
+function baseline(): ImpulseExpense[] {
+  return Array.from({ length: 30 }, (_, i) =>
+    expense(day(i * 3), "12:00", 3000, "market"),
+  );
+}
+
+/** Late-night expenses on 8 nights spread over both halves. */
+function lateSpread(): ImpulseExpense[] {
+  return [2, 13, 25, 37, 50, 61, 73, 85].map((offset) =>
+    expense(day(offset), "23:10"),
+  );
+}
+
+describe("smallExpenseLimit", () => {
+  it("is the lower median kept between R$ 15 and R$ 100", () => {
+    expect(
+      smallExpenseLimit([
+        expense(FROM, null, 2000),
+        expense(FROM, null, 4000),
+        expense(FROM, null, 9000),
+        expense(FROM, null, 5000),
+      ]),
+    ).toBe(4000);
+    expect(smallExpenseLimit([expense(FROM, null, 500)])).toBe(SMALL_MIN_CENTS);
+    expect(smallExpenseLimit([expense(FROM, null, 50_000)])).toBe(
+      SMALL_MAX_CENTS,
+    );
+    expect(smallExpenseLimit([])).toBe(SMALL_MIN_CENTS);
+  });
+});
+
+describe("classifyExpenses", () => {
+  it("is late from 22h to 4h59", () => {
+    expect([22, 23, 0, 4].every(isLateHour)).toBe(true);
+    expect([5, 12, 21].some(isLateHour)).toBe(false);
+    const list = [
+      expense(day(1), "22:00"),
+      expense(day(2), "04:59"),
+      expense(day(3), "05:00"),
+      expense(day(4), "21:59"),
+    ];
+    const flags = classifyExpenses(list, 3000);
+    expect(list.map((e) => flags.get(e.id)?.late)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("only small expenses are late", () => {
+    const big = expense(day(1), "23:00", 9000);
+    expect(classifyExpenses([big], 3000).get(big.id)).toEqual({
+      small: false,
+      timed: true,
+      late: false,
+      streak: false,
+    });
+  });
+
+  it("takes the time away from a batch", () => {
+    const list = [
+      expense(day(1), "23:00:00"),
+      expense(day(1), "23:00:30"),
+      expense(day(1), "23:01:00"),
+    ];
+    const flags = classifyExpenses(list, 3000);
+    for (const e of list) {
+      expect(flags.get(e.id)).toMatchObject({
+        timed: false,
+        late: false,
+        streak: false,
+      });
+    }
+  });
+
+  it("finds a streak of 3 within 2h, not 2h01 nor 2 expenses", () => {
+    const inside = [
+      expense(day(1), "12:00"),
+      expense(day(1), "13:00"),
+      expense(day(1), "13:59"),
+    ];
+    const outside = [
+      expense(day(2), "12:00"),
+      expense(day(2), "13:00"),
+      expense(day(2), "14:01"),
+    ];
+    const two = [expense(day(3), "12:00"), expense(day(3), "12:30")];
+    const flags = classifyExpenses([...inside, ...outside, ...two], 3000);
+    expect(inside.every((e) => flags.get(e.id)?.streak)).toBe(true);
+    expect(outside.some((e) => flags.get(e.id)?.streak)).toBe(false);
+    expect(two.some((e) => flags.get(e.id)?.streak)).toBe(false);
+  });
+
+  it("has no time without one", () => {
+    const e = expense(day(1), null);
+    expect(classifyExpenses([e], 3000).get(e.id)).toEqual({
+      small: true,
+      timed: false,
+      late: false,
+      streak: false,
+    });
+  });
+
+  it("refuses invalid expenses", () => {
+    expect(() => classifyExpenses([expense(FROM, null, 0)], 3000)).toThrow(
+      RangeError,
+    );
+    expect(() => classifyExpenses([expense(FROM, null, -100)], 3000)).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      classifyExpenses([{ ...expense(FROM, "12:00"), localHour: 24 }], 3000),
+    ).toThrow(RangeError);
+    expect(() =>
+      classifyExpenses([{ ...expense(FROM, "12:00"), localHour: null }], 3000),
+    ).toThrow(RangeError);
+    const e = expense(FROM, null);
+    expect(() => classifyExpenses([e, e], 3000)).toThrow(RangeError);
+  });
+});
+
+describe("impulsePatterns", () => {
+  it("needs 20 small expenses before any pattern", () => {
+    const few = [...baseline().slice(0, 11), ...lateSpread()];
+    expect(few).toHaveLength(19);
+    expect(impulsePatterns(input(few))).toMatchObject({
+      enough: false,
+      patterns: [],
+    });
+  });
+
+  it("finds the late nights spread over the window", () => {
+    const result = impulsePatterns(input([...baseline(), ...lateSpread()]));
+    expect(result.enough).toBe(true);
+    expect(result.limitCents).toBe(3000);
+    expect(result.patterns.find((p) => p.kind === "late_night")).toMatchObject({
+      nights: 8,
+      count: 8,
+      totalCents: 24_000,
+    });
+  });
+
+  it("one atypical night or half does not make a pattern", () => {
+    const party = Array.from({ length: 10 }, (_, i) =>
+      expense(day(40), `23:${String(i * 5).padStart(2, "0")}`),
+    );
+    const firstHalf = [1, 5, 10, 15, 20, 30].map((o) =>
+      expense(day(o), "23:30"),
+    );
+    for (const extra of [party, firstHalf]) {
+      const result = impulsePatterns(input([...baseline(), ...extra]));
+      expect(result.patterns.some((p) => p.kind === "late_night")).toBe(false);
+    }
+  });
+
+  it("leaves out what was marked “Não foi”", () => {
+    const late = lateSpread();
+    const result = impulsePatterns(
+      input([...baseline(), ...late], {
+        excluded: new Set(late.slice(0, 4).map((e) => e.id)),
+      }),
+    );
+    expect(result.patterns.some((p) => p.kind === "late_night")).toBe(false);
+  });
+
+  it("finds streaks on days in both halves and their category", () => {
+    const streaks = [5, 20, 50, 70].flatMap((offset) => [
+      expense(day(offset), "19:00", 2500, "delivery"),
+      expense(day(offset), "19:40", 2500, "delivery"),
+      expense(day(offset), "20:30", 2500, "delivery"),
+    ]);
+    const result = impulsePatterns(input([...baseline(), ...streaks]));
+    expect(result.patterns.find((p) => p.kind === "streaks")).toMatchObject({
+      days: 4,
+    });
+    expect(
+      result.patterns.find((p) => p.kind === "category_timing"),
+    ).toMatchObject({ categoryId: "delivery", matching: 12, small: 12 });
+  });
+
+  it("compares small expenses per day on low and good mood days, both ways", () => {
+    const lowDays = [1, 10, 20, 30, 40, 50, 60].map(day);
+    const highDays = [4, 14, 24, 34, 44, 54, 64].map(day);
+    const spending = lowDays.flatMap((date) => [
+      expense(date, "09:00"),
+      expense(date, "13:00"),
+      expense(date, "17:00"),
+    ]);
+    const moods = [
+      ...lowDays.map((date) => ({ date, level: 1 })),
+      ...highDays.map((date) => ({ date, level: 5 })),
+    ];
+    const onLow = impulsePatterns(
+      input([...baseline(), ...spending], { moods }),
+    ).patterns.find((p) => p.kind === "mood_small");
+    expect(onLow).toMatchObject({ direction: "more_on_low" });
+    const swapped = moods.map((m) => ({ ...m, level: 6 - m.level }));
+    const onHigh = impulsePatterns(
+      input([...baseline(), ...spending], { energy: swapped }),
+    ).patterns.find((p) => p.kind === "energy_small");
+    expect(onHigh).toMatchObject({ direction: "more_on_high" });
+  });
+
+  it("finds the weekday with more small expenses", () => {
+    const list: ImpulseExpense[] = [];
+    for (let offset = 0; offset < 89; offset += 1) {
+      const date = day(offset);
+      list.push(expense(date, "12:00"));
+      if (dayOfWeek(parse(date)) === 5) {
+        list.push(expense(date, "15:00"), expense(date, "19:00"));
+      }
+    }
+    const weekday = impulsePatterns(input(list)).patterns.find(
+      (p) => p.kind === "weekday_small",
+    );
+    expect(weekday).toMatchObject({ weekday: 5, average: 3, restAverage: 1 });
+  });
+
+  it("refuses repeated mood days and levels out of range", () => {
+    expect(() =>
+      impulsePatterns(
+        input([], {
+          moods: [
+            { date: FROM, level: 3 },
+            { date: FROM, level: 4 },
+          ],
+        }),
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      impulsePatterns(input([], { energy: [{ date: FROM, level: 6 }] })),
+    ).toThrow(RangeError);
+  });
+
+  it("is the same in any order, at most IMPULSE_PATTERN_MAX, unique ids", () => {
+    const all = [...baseline(), ...lateSpread()];
+    const expected = impulsePatterns(input(all));
+    fc.assert(
+      fc.property(fc.shuffledSubarray(all, { minLength: all.length }), (s) => {
+        const result = impulsePatterns(input(s));
+        expect(result).toEqual(expected);
+        expect(result.patterns.length).toBeLessThanOrEqual(IMPULSE_PATTERN_MAX);
+        expect(new Set(result.patterns.map((p) => p.id)).size).toBe(
+          result.patterns.length,
+        );
+      }),
+      { numRuns: 30 },
+    );
+  });
+});
+
+describe("lateNights", () => {
+  it("counts distinct dates with a small expense late at night", () => {
+    const list = [
+      expense(day(1), "23:00"),
+      expense(day(1), "23:30"),
+      expense(day(2), "01:00"),
+      expense(day(3), "12:00"),
+      expense(day(9), "23:00"),
+    ];
+    const flags = classifyExpenses(list, 3000);
+    expect(lateNights(list, flags, day(0), day(6))).toBe(2);
+    expect(
+      lateNights(list, flags, day(0), day(6), new Set([list[2]?.id ?? ""])),
+    ).toBe(1);
+  });
+});

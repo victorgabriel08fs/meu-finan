@@ -23,6 +23,13 @@ export const WEEK_MOOD_CHANGE_MIN = 0.3;
  */
 export const WEEK_SLEEP_CHANGE_MIN = 30;
 
+/**
+ * Nights with a small expense late at night (Quando você gasta) a week needs,
+ * and the smallest change from the week before, worth a highlight.
+ */
+export const WEEK_LATE_NIGHTS_MIN = 2;
+export const WEEK_LATE_NIGHTS_CHANGE = 2;
+
 export type WeekRange = { start: string; end: string; days: string[] };
 
 function shiftDay(day: string, count: number): string {

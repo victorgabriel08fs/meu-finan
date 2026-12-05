@@ -13,6 +13,7 @@ export * from "./compound";
 export * from "./dates";
 export * from "./forecast";
 export * from "./goals";
+export * from "./impulse-patterns";
 export * from "./installments";
 export * from "./invoices";
 export * from "./money";

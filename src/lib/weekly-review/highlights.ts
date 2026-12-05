@@ -6,6 +6,8 @@ import { formatMoodAverage } from "@/lib/mood/levels";
 import { formatSleepDelta } from "@/lib/sleep/rules";
 import {
   WEEK_CHANGE_MIN,
+  WEEK_LATE_NIGHTS_CHANGE,
+  WEEK_LATE_NIGHTS_MIN,
   WEEK_MOOD_CHANGE_MIN,
   WEEK_MOOD_MIN_DAYS,
   WEEK_SLEEP_CHANGE_MIN,
@@ -29,6 +31,8 @@ export type WeekHighlightId =
   | "spending_up"
   | "sleep_more"
   | "sleep_less"
+  | "late_nights_more"
+  | "late_nights_less"
   | "journal_days";
 
 export type WeekHighlight = {
@@ -49,16 +53,32 @@ export type WeekHighlightsInput = {
   /** Average minutes slept per night and nights recorded. */
   sleep: { averageMinutes: number | null; recorded: number };
   previousSleep: { averageMinutes: number | null; recorded: number };
+  /**
+   * Nights with a small expense late at night (Quando você gasta); null
+   * without enough small expenses for patterns.
+   */
+  lateNights: number | null;
+  previousLateNights: number | null;
   goalsCompleted: readonly { name: string }[];
   stepsDone: number;
   journalDays: number;
 };
 
-type Group = "money" | "habits" | "mood" | "sleep" | "goals" | "journal";
+type Group =
+  | "money"
+  | "habits"
+  | "mood"
+  | "sleep"
+  | "impulse"
+  | "goals"
+  | "journal";
 
 /** Fraction of the target that counts as "most" of the habits. */
 const HABITS_MOST = 0.6;
 const JOURNAL_MIN_DAYS = 3;
+
+const nightsText = (count: number) =>
+  count === 0 ? "nenhuma noite" : count === 1 ? "1 noite" : `${count} noites`;
 
 const pct = (ratio: number) => Math.max(1, Math.round(Math.abs(ratio) * 100));
 
@@ -196,6 +216,31 @@ export function weekHighlights(input: WeekHighlightsInput): WeekHighlight[] {
       "neutral",
       `Você gastou ${pct(spendingChange)}% mais que na semana anterior.`,
     );
+  }
+  const { lateNights, previousLateNights } = input;
+  if (lateNights !== null && previousLateNights !== null) {
+    if (
+      lateNights >= WEEK_LATE_NIGHTS_MIN &&
+      lateNights - previousLateNights >= WEEK_LATE_NIGHTS_CHANGE
+    ) {
+      add(
+        "impulse",
+        "late_nights_more",
+        "neutral",
+        `Gastos pequenos tarde da noite em ${nightsText(lateNights)}, contra ${previousLateNights} na semana anterior.`,
+      );
+    }
+    if (
+      previousLateNights >= WEEK_LATE_NIGHTS_MIN &&
+      previousLateNights - lateNights >= WEEK_LATE_NIGHTS_CHANGE
+    ) {
+      add(
+        "impulse",
+        "late_nights_less",
+        "neutral",
+        `Gastos pequenos tarde da noite em ${nightsText(lateNights)}, contra ${previousLateNights} na semana anterior.`,
+      );
+    }
   }
   if (sleepComparable && sleepDelta >= WEEK_SLEEP_CHANGE_MIN) {
     add(
