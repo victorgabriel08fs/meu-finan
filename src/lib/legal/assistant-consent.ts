@@ -7,7 +7,7 @@
  * ISO day of the current text of the consent (the day it shipped). A relevant
  * change bumps it: everyone consents again, with their records kept.
  */
-export const ASSISTANT_CONSENT_VERSION = "2026-12-05";
+export const ASSISTANT_CONSENT_VERSION = "2026-12-06";
 
 /** Where the Assistente sends anyone without a current consent. */
 export const ASSISTANT_CONSENT_PATH = "/assistente/autorizar";
