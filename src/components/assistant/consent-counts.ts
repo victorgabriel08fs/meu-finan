@@ -3,6 +3,7 @@
 
 export type AssistantCounts = {
   moodDays: number;
+  sleepNights: number;
   habits: number;
   personalGoals: number;
   journalPages: number;
@@ -29,6 +30,12 @@ export function assistantCountRows(
       label: "Humor",
       value: counts.moodDays,
       text: counted(counts.moodDays, "dia", "dias", "Nenhum"),
+    },
+    {
+      key: "sleepNights",
+      label: "Sono e energia",
+      value: counts.sleepNights,
+      text: counted(counts.sleepNights, "noite", "noites", "Nenhuma noite"),
     },
     {
       key: "habits",
@@ -65,6 +72,7 @@ export function assistantCountRows(
 /** All zeros: what is left after a revocation. */
 export const NO_ASSISTANT_COUNTS: AssistantCounts = {
   moodDays: 0,
+  sleepNights: 0,
   habits: 0,
   personalGoals: 0,
   journalPages: 0,

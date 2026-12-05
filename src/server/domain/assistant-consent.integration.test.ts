@@ -51,6 +51,13 @@ async function seed(userId: string, financialGoalId: string | null = null) {
   await m.db
     .insert(s.moodEntries)
     .values({ userId, day: "2026-10-01", level: 3, note: "nota" });
+  await m.db.insert(s.sleepEntries).values({
+    userId,
+    day: "2026-10-01",
+    sleepMinutes: 420,
+    sleepQuality: 4,
+    energy: 3,
+  });
   const [habit] = await m.db
     .insert(s.habits)
     .values({
@@ -104,6 +111,7 @@ async function rowsOf(
 
 const ONE_EACH = {
   moodDays: 1,
+  sleepNights: 1,
   habits: 1,
   personalGoals: 1,
   journalPages: 1,
@@ -111,6 +119,7 @@ const ONE_EACH = {
 };
 const NONE = {
   moodDays: 0,
+  sleepNights: 0,
   habits: 0,
   personalGoals: 0,
   journalPages: 0,
@@ -128,6 +137,7 @@ beforeEach(async () => {
     s.personalGoalSteps,
     s.personalGoals,
     s.moodEntries,
+    s.sleepEntries,
     s.journalEntries,
     s.weeklyFocus,
   ]) {

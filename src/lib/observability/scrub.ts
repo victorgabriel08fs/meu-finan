@@ -40,7 +40,7 @@ export const REMOVED = "[removido]";
 
 /** Keys whose value is never kept, at any depth. */
 export const SENSITIVE_KEY =
-  /e-?mail|password|senha|token|secret|cookie|authorization|description|descri|notes?|observa|amount|valor|cents|balance|saldo|body|mood|humor|level|nivel|habit|h[aá]bito|streak|sequ[eê]ncia|checks?|goal|\bmetas?\b|milestone|steps?|etapas?|marcos?|objetivo|prazo|deadline|journal|di[aá]rio|reflex|went_?well|worried|preocup|grateful|gratid|agrade|answers?|respostas?|prompts?|perguntas?|snippet|trecho|preview|^q$|query|busca|focus|foco|highlights?|destaques?|suggestions?|sugest/i;
+  /e-?mail|password|senha|token|secret|cookie|authorization|description|descri|notes?|observa|amount|valor|cents|balance|saldo|body|mood|humor|level|nivel|sleep|sono|energ|quality|qualidade|habit|h[aá]bito|streak|sequ[eê]ncia|checks?|goal|\bmetas?\b|milestone|steps?|etapas?|marcos?|objetivo|prazo|deadline|journal|di[aá]rio|reflex|went_?well|worried|preocup|grateful|gratid|agrade|answers?|respostas?|prompts?|perguntas?|snippet|trecho|preview|^q$|query|busca|focus|foco|highlights?|destaques?|suggestions?|sugest/i;
 
 const MAX_DEPTH = 8;
 const ALLOWED_CONTEXTS = new Set([
