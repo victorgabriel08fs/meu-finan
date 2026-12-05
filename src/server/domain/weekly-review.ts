@@ -1,5 +1,5 @@
 // Weekly review of the Assistente (flag `assistente_pessoal`): how the week
-// went (spending against its share of the budgets, mood, habits, goals, the
+// went (spending against its share of the budgets, mood, sleep, habits, goals, the
 // days of the Diário, never its text) and the focus the person picks for a
 // week, keyed by (ctx.userId, week_start). The only value from the client is
 // the week. Sensitive: never log the focus.
@@ -24,6 +24,7 @@ import {
   WEEKLY_FOCUS_WEEK_INVALID,
 } from "@/lib/weekly-review/messages";
 import { type WeekMood, weekMood } from "@/lib/weekly-review/mood";
+import { type WeekSleep, weekSleep } from "@/lib/weekly-review/sleep";
 import { focusSuggestions } from "@/lib/weekly-review/suggestions";
 import {
   currentWeekStart,
@@ -52,6 +53,7 @@ import {
   listPersonalGoals,
 } from "./personal-goals";
 import { paidExpensesByCategoryDay } from "./reports";
+import { listSleepEntries } from "./sleep";
 
 export {
   WEEKLY_FOCUS_CLOSED,
@@ -151,6 +153,7 @@ export type WeeklyReview = {
     month: string;
   };
   mood: { week: WeekMood; previous: WeekMood };
+  sleep: { week: WeekSleep; previous: WeekSleep };
   habits: WeekHabits<HabitWeekProgress>;
   goals: GoalsWeekActivity;
   /** Days of the week with a page of the Diário (never any text). */
@@ -185,24 +188,34 @@ export async function weeklyReview(
   }
   const moodTo = range.end < ctx.todayIso ? range.end : ctx.todayIso;
 
-  const [expenses, budgets, moods, habits, goals, journalDays, focus, all] =
-    await Promise.all([
-      paidExpensesByCategoryDay(ctx, previous.start, range.end),
-      budgetsForMonths(ctx, [...periods.keys()]),
-      listMoodEntries(ctx, { from: previous.start, to: moodTo }),
-      habitsWeekProgress(ctx, range.start),
-      goalsWeekActivity(ctx, {
-        from: localDayStart(range.start, ctx.timeZone),
-        to: localDayStart(next.start, ctx.timeZone),
-        start: range.start,
-        end: range.end,
-        nextStart: next.start,
-        nextEnd: next.end,
-      }),
-      journalDaysBetween(ctx, range.start, range.end),
-      getWeeklyFocus(ctx, [range.start, next.start]),
-      listPersonalGoals(ctx),
-    ]);
+  const [
+    expenses,
+    budgets,
+    moods,
+    nights,
+    habits,
+    goals,
+    journalDays,
+    focus,
+    all,
+  ] = await Promise.all([
+    paidExpensesByCategoryDay(ctx, previous.start, range.end),
+    budgetsForMonths(ctx, [...periods.keys()]),
+    listMoodEntries(ctx, { from: previous.start, to: moodTo }),
+    listSleepEntries(ctx, { from: previous.start, to: moodTo }),
+    habitsWeekProgress(ctx, range.start),
+    goalsWeekActivity(ctx, {
+      from: localDayStart(range.start, ctx.timeZone),
+      to: localDayStart(next.start, ctx.timeZone),
+      start: range.start,
+      end: range.end,
+      nextStart: next.start,
+      nextEnd: next.end,
+    }),
+    journalDaysBetween(ctx, range.start, range.end),
+    getWeeklyFocus(ctx, [range.start, next.start]),
+    listPersonalGoals(ctx),
+  ]);
 
   const spending = weekBudget({
     start: range.start,
@@ -224,6 +237,10 @@ export async function weeklyReview(
     week: weekMood(moods, range, ctx.todayIso),
     previous: weekMood(moods, previous, ctx.todayIso),
   };
+  const sleep = {
+    week: weekSleep(nights, range, ctx.todayIso),
+    previous: weekSleep(nights, previous, ctx.todayIso),
+  };
   const habitsWeek = weekHabits(habits, range);
   const phase = weekPhase(range.start, ctx.todayIso);
   const nextEditable = isFocusEditable(next.start, ctx.todayIso);
@@ -237,6 +254,8 @@ export async function weeklyReview(
     habits: habitsWeek,
     mood: mood.week,
     previousMood: mood.previous,
+    sleep: sleep.week,
+    previousSleep: sleep.previous,
     goalsCompleted: goals.completed,
     stepsDone: goals.steps.length,
     journalDays: journalDays.length,
@@ -266,6 +285,7 @@ export async function weeklyReview(
       month: periodMonthOf(ctx, range.start),
     },
     mood,
+    sleep,
     habits: habitsWeek,
     goals,
     journalDays,
@@ -274,6 +294,7 @@ export async function weeklyReview(
     isEmpty:
       spending.spentCents === 0 &&
       mood.week.recorded === 0 &&
+      sleep.week.recorded === 0 &&
       habitsWeek.target === 0 &&
       goals.steps.length === 0 &&
       goals.completed.length === 0 &&
