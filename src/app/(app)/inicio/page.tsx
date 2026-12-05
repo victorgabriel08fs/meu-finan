@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CheckIn } from "@/components/assistant/check-in";
 import { HabitsCheckIn } from "@/components/assistant/habits-check-in";
-import { MoodCheckIn } from "@/components/assistant/mood-check-in";
 import { HomeCustomizeButton } from "@/components/dashboard/customize-sheet";
 import {
   DashboardSkeleton,
@@ -48,10 +48,11 @@ export default function InicioPage({ searchParams }: PageProps<"/inicio">) {
     <div className="flex flex-col gap-4 pt-[env(safe-area-inset-top)]">
       <Suspense fallback={<HomeHeaderSkeleton />}>
         <Greeting />
-        {/* Assistente (assistente_pessoal): nothing without the flag or once
-            today has a mood. In the greeting's boundary, so both arrive
-            together and the summary moves at most once. */}
-        <MoodCheckIn />
+        {/* Assistente (assistente_pessoal): the night from 5h and the mood
+            from 14h, nothing without the flag or once both are recorded. In
+            the greeting's boundary, so both arrive together and the summary
+            moves at most once. */}
+        <CheckIn />
         {/* The habits of today (assistente_pessoal): nothing without the
             flag or with nothing pending. Same boundary, for the same reason. */}
         <HabitsCheckIn />
