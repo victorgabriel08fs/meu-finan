@@ -1,12 +1,12 @@
 "use client";
 
-import { CalendarDays, HandCoins, Wallet } from "lucide-react";
+import { CalendarDays, HandCoins, type LucideIcon, Wallet } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { Money } from "@/components/money/money";
 import { formatMoodAverage } from "@/lib/mood/levels";
-import { patternParts } from "@/lib/mood/patterns-copy";
+import { type PatternPart, patternParts } from "@/lib/mood/patterns-copy";
 import type { MoodPatternItem } from "@/server/domain/mood-patterns";
 import {
   EASE_ENTER,
@@ -34,35 +34,31 @@ function Glyph({ pattern }: { pattern: MoodPatternItem }) {
       : pattern.kind === "weekday_mood"
         ? CalendarDays
         : HandCoins;
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-(--row-icon) shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2"
-    >
-      <Icon className="size-5" strokeWidth={1.75} />
-    </span>
-  );
+  return <PatternGlyph icon={Icon} />;
 }
 
 /**
- * One mood pattern: an icon (the category's own, or a neutral one: no colour
- * judges) and the sentence, its values in semibold; amounts go through
- * <Money>, so the discreet mode hides them. Comes in once as it scrolls into
- * view: fade with a 12px rise, staggered, the icon pops. Reduced motion: a
- * quick fade only. Rendered from the server already in place, so nothing
- * pushes anything when it appears.
+ * One pattern row: an icon and the sentence, its values in semibold; amounts
+ * go through <Money>, so the discreet mode hides them. Comes in once as it
+ * scrolls into view: fade with a 12px rise, staggered, the icon pops.
+ * Reduced motion: a quick fade only. Rendered from the server already in
+ * place, so nothing pushes anything when it appears. Shared by the mood and
+ * the sleep patterns.
  */
-export function PatternItem({
-  pattern,
+export function PatternRow({
+  id,
+  parts,
+  glyph,
   index,
 }: {
-  pattern: MoodPatternItem;
+  id: string;
+  parts: PatternPart[];
+  glyph: ReactNode;
   index: number;
 }) {
   const reduce = useReducedMotion() === true;
-  const parts = patternParts(pattern, pattern.categoryName);
   const sentence: ReactNode[] = parts.map((part, at) => {
-    const key = `${pattern.id}-${at}`;
+    const key = `${id}-${at}`;
     if (typeof part === "string") return part;
     if ("money" in part) {
       return (
@@ -104,11 +100,41 @@ export function PatternItem({
         viewport={{ once: true, amount: 0.2 }}
         transition={reduce ? { duration: 0 } : { ...POP_SPRING, delay }}
       >
-        <Glyph pattern={pattern} />
+        {glyph}
       </m.span>
       <p className="min-w-0 flex-1 text-body text-pretty text-fg-2">
         {sentence}
       </p>
     </m.li>
+  );
+}
+
+/** A neutral round icon of a pattern: no colour judges. */
+export function PatternGlyph({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-(--row-icon) shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2"
+    >
+      <Icon className="size-5" strokeWidth={1.75} />
+    </span>
+  );
+}
+
+/** One mood pattern: the category's own icon, or a neutral one. */
+export function PatternItem({
+  pattern,
+  index,
+}: {
+  pattern: MoodPatternItem;
+  index: number;
+}) {
+  return (
+    <PatternRow
+      id={pattern.id}
+      parts={patternParts(pattern, pattern.categoryName)}
+      glyph={<Glyph pattern={pattern} />}
+      index={index}
+    />
   );
 }

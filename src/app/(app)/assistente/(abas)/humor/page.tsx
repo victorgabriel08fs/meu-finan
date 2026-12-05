@@ -6,17 +6,20 @@ import { SectionHeader } from "@/components/app/section-header";
 import { MoodHistory } from "@/components/assistant/mood-history";
 import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
 import { PatternsCard } from "@/components/assistant/patterns-card";
+import { SleepSummaryCard } from "@/components/assistant/sleep-summary-card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { moodHistory, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
+import { sleepGlance } from "@/server/domain/sleep";
 
 export const metadata: Metadata = { title: "Humor" };
 
 /**
  * Humor (doc 02 §6.21): spending per mood over 90 days, the patterns of the
- * mood with money and the last 30 days, each one editable. Behind
+ * mood with money, the last 7 days of sleep and energy (their own screen at
+ * /assistente/sono) and the last 30 days, each one editable. Behind
  * assistente_pessoal.
  */
 export default function HumorPage() {
@@ -32,10 +35,11 @@ export default function HumorPage() {
 async function Humor() {
   const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
-  const [days, insight, patterns] = await Promise.all([
+  const [days, insight, patterns, sleep] = await Promise.all([
     moodHistory(ctx),
     moodSpendingInsight(ctx),
     moodPatternsOf(ctx),
+    sleepGlance(ctx),
   ]);
   const recorded = insight.levels.some((row) => row.days > 0);
   return (
@@ -56,6 +60,7 @@ async function Humor() {
           <PatternsCard patterns={patterns.patterns} full />
         </section>
       ) : null}
+      <SleepSummaryCard glance={sleep} />
       <section aria-labelledby="humor-dias">
         <SectionHeader id="humor-dias" title="Últimos 30 dias" />
         <MoodHistory days={days} labelledBy="humor-dias" />
@@ -70,6 +75,7 @@ function HumorSkeleton() {
     <LoadingRegion className="flex flex-col gap-7">
       <Skeleton className="h-96 rounded-card" />
       <Skeleton className="h-48 rounded-card" />
+      <Skeleton className="h-40 rounded-card" />
       <div className="flex flex-col gap-3">
         <Skeleton className="h-4 w-32 rounded-badge" />
         <Skeleton className="h-90 rounded-2xl" />
