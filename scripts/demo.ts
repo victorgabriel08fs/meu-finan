@@ -64,6 +64,7 @@ import {
   transactions,
   user,
   userSettings,
+  weeklyFocus,
 } from "../src/server/db/schema";
 import { ensureOwnerDefaults } from "../src/server/db/seed-defaults";
 import { createAccount } from "../src/server/domain/accounts";
@@ -98,7 +99,7 @@ import {
   accessLinkUrl,
   createAccessToken,
 } from "../src/server/security/access-token";
-import { condominioDate, journalDemoDays } from "./demo-dates";
+import { condominioDate, journalDemoDays, weekDemoStarts } from "./demo-dates";
 
 const ENV_FILE = ".env.local";
 const DEMO_EMAIL = "demo@meu-finan.local";
@@ -727,6 +728,7 @@ async function main(): Promise<void> {
   await seedHabits(ctx);
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
   await seedJournal(ctx);
+  await seedWeeklyFocus(ctx);
 
   // Tips -----------------------------------------------------------------------
   // Off for every account (Ana, Bruno, Dani and the pending invite) with --sem-dicas.
@@ -1774,4 +1776,24 @@ async function seedJournal(ctx: Awaited<ReturnType<typeof getUserContext>>) {
       { day: dayAgo(27), body: beach },
     ].map((entry) => ({ userId: ctx.userId, revision: 1, ...entry })),
   );
+}
+
+// Ana's focus of last week and of this one; the next one is left for the e2e
+// to choose. Plain inserts through db, outside a transaction (as seedHabits).
+async function seedWeeklyFocus(
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+) {
+  const weeks = weekDemoStarts(ctx.today);
+  await db.insert(weeklyFocus).values([
+    {
+      userId: ctx.userId,
+      weekStart: weeks.previous,
+      focus: "Dormir antes da meia-noite",
+    },
+    {
+      userId: ctx.userId,
+      weekStart: weeks.current,
+      focus: "Cozinhar em casa pelo menos 4 vezes",
+    },
+  ]);
 }
