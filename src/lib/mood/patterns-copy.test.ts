@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { MoodPattern } from "@/lib/finance/mood-patterns";
-import { patternText, weekdayPlural, wholePercent } from "./patterns-copy";
+import {
+  formatCountAverage,
+  partText,
+  patternText,
+  weekdayPlural,
+  wholePercent,
+} from "./patterns-copy";
 
 const money = (cents: number) => `R$ ${cents / 100}`;
 
@@ -120,5 +126,21 @@ describe("pattern sentences", () => {
     expect(weekdayPlural(0)).toBe("aos domingos");
     expect(weekdayPlural(5)).toBe("às sextas");
     expect(wholePercent(0.178)).toBe("18%");
+  });
+});
+
+describe("partText", () => {
+  it("writes each kind of part as plain text", () => {
+    expect(partText("Olá ", money)).toBe("Olá ");
+    expect(partText({ money: 31_200 }, money)).toBe("R$ 312");
+    expect(partText({ mood: 3.5 }, money)).toBe("3,5");
+    expect(partText({ count: 3.24 }, money)).toBe("3,2");
+    expect(partText({ strong: "Às sextas" }, money)).toBe("Às sextas");
+  });
+
+  it("formats an average count with at most one decimal", () => {
+    expect(formatCountAverage(3.24)).toBe("3,2");
+    expect(formatCountAverage(3)).toBe("3");
+    expect(formatCountAverage(0.75)).toBe("0,8");
   });
 });
