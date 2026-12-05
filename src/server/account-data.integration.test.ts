@@ -279,108 +279,161 @@ describe("exporting all of one's data", () => {
     for (const table of exported) expect(left.has(table), table).toBe(false);
   });
 
-  it("leaves the mood out of the export, notes included", async () => {
-    const { moodEntries } = m.schema;
-    await m.db.insert(moodEntries).values({
-      userId: ANA.id,
-      day: "2026-10-01",
-      level: 4,
-      note: "Nota secreta de humor da Ana",
-    });
-    try {
-      const data = await exportOf(ANA.id);
-      const text = JSON.stringify(data);
-      expect(text).not.toContain("Nota secreta de humor da Ana");
-      expect(text).not.toContain("mood");
-    } finally {
-      await m.db.delete(moodEntries).where(eq(moodEntries.userId, ANA.id));
-    }
+  it("leaves the Assistente out while there is no consent and no record", async () => {
+    const data = await exportOf(ANA.id);
+    expect(data.assistant).toBeNull();
   });
 
-  it("leaves the habits and their marks out of the export", async () => {
-    const { habits, habitChecks } = m.schema;
+  it("brings every record of the Assistente with the consent, only the person's", async () => {
+    const s = m.schema;
+    await m.db.insert(s.assistantConsents).values({
+      userId: ANA.id,
+      version: "2026-12-05",
+      grantedAt: new Date("2026-12-05T12:00:00Z"),
+    });
+    await m.db.insert(s.moodEntries).values([
+      { userId: ANA.id, day: "2026-10-01", level: 4, note: "Nota da Ana" },
+      { userId: BRUNO.id, day: "2026-10-01", level: 2, note: "Nota do Bruno" },
+    ]);
     const [habit] = await m.db
-      .insert(habits)
+      .insert(s.habits)
       .values({
         userId: ANA.id,
-        name: "Hábito secreto da Ana",
+        name: "Beber água",
         icon: "droplet",
         color: "cat-1",
         frequency: "daily",
         startsOn: "2026-10-01",
       })
-      .returning({ id: habits.id });
-    await m.db
-      .insert(habitChecks)
-      .values({ userId: ANA.id, habitId: habit.id, day: "2026-10-01" });
-    try {
-      const text = JSON.stringify(await exportOf(ANA.id));
-      expect(text).not.toContain("Hábito secreto da Ana");
-      expect(text).not.toContain("habit");
-    } finally {
-      await m.db.delete(habits).where(eq(habits.userId, ANA.id));
-    }
-  });
-
-  it("leaves the personal goals and their steps out of the export", async () => {
-    const { personalGoals, personalGoalSteps } = m.schema;
+      .returning({ id: s.habits.id });
+    await m.db.insert(s.habitChecks).values([
+      { userId: ANA.id, habitId: habit.id, day: "2026-10-02" },
+      { userId: ANA.id, habitId: habit.id, day: "2026-10-01" },
+    ]);
     const [goal] = await m.db
-      .insert(personalGoals)
+      .insert(s.personalGoals)
       .values({
         userId: ANA.id,
-        name: "Meta secreta da Ana",
-        area: "personal",
+        name: "Correr 5 km",
+        area: "health",
         startedOn: "2026-10-01",
       })
-      .returning({ id: personalGoals.id });
-    await m.db.insert(personalGoalSteps).values({
-      userId: ANA.id,
-      goalId: goal.id,
-      title: "Etapa secreta",
-    });
-    try {
-      const text = JSON.stringify(await exportOf(ANA.id));
-      expect(text).not.toContain("Meta secreta da Ana");
-      expect(text).not.toContain("Etapa secreta");
-      expect(text).not.toContain("personal_goal");
-    } finally {
-      await m.db.delete(personalGoals).where(eq(personalGoals.userId, ANA.id));
-    }
-  });
-
-  it("leaves the journal out of the export", async () => {
-    const { journalEntries } = m.schema;
-    await m.db.insert(journalEntries).values({
+      .returning({ id: s.personalGoals.id });
+    await m.db
+      .insert(s.personalGoalSteps)
+      .values({ userId: ANA.id, goalId: goal.id, title: "Comprar tênis" });
+    await m.db.insert(s.journalEntries).values({
       userId: ANA.id,
       day: "2026-10-01",
-      body: "Página secreta da Ana",
-      worried: "Preocupação secreta da Ana",
+      body: "Página da Ana",
+      wentWell: "A corrida",
+      worried: "O prazo",
+      grateful: "A família",
+    });
+    await m.db.insert(s.weeklyFocus).values({
+      userId: ANA.id,
+      weekStart: "2026-09-28",
+      focus: "Dormir cedo",
     });
     try {
-      const text = JSON.stringify(await exportOf(ANA.id));
-      expect(text).not.toContain("Página secreta da Ana");
-      expect(text).not.toContain("Preocupação secreta da Ana");
-      expect(text).not.toContain("journal");
+      const data = await exportOf(ANA.id);
+      const assistant = data.assistant;
+      expect(assistant?.consent).toMatchObject({
+        version: "2026-12-05",
+        revokedAt: null,
+      });
+      expect(assistant?.moods).toEqual([
+        expect.objectContaining({ day: "2026-10-01", note: "Nota da Ana" }),
+      ]);
+      expect(assistant?.habits).toEqual([
+        expect.objectContaining({
+          name: "Beber água",
+          checkedDays: ["2026-10-01", "2026-10-02"],
+        }),
+      ]);
+      expect(assistant?.personalGoals).toEqual([
+        expect.objectContaining({
+          name: "Correr 5 km",
+          steps: [expect.objectContaining({ title: "Comprar tênis" })],
+        }),
+      ]);
+      expect(assistant?.journal).toEqual([
+        expect.objectContaining({
+          body: "Página da Ana",
+          wentWell: "A corrida",
+          worried: "O prazo",
+          grateful: "A família",
+        }),
+      ]);
+      expect(assistant?.weeklyFocus).toEqual([
+        expect.objectContaining({ focus: "Dormir cedo" }),
+      ]);
+      const text = JSON.stringify(assistant);
+      expect(text).not.toContain("Nota do Bruno");
+      expect(text).not.toContain("userId");
+      expect(text).not.toContain("goalId");
+      expect(text).not.toContain("revision");
+
+      // A consent to an older text is still active: the records go.
+      await m.db
+        .update(s.assistantConsents)
+        .set({ version: "2026-01-01" })
+        .where(eq(s.assistantConsents.userId, ANA.id));
+      expect((await exportOf(ANA.id)).assistant?.moods).toHaveLength(1);
+
+      const ctx = await m.context.getUserContext(ANA.id, { now: Date.now() });
+      const { bytes } = await m.exporter.buildAccountDataArchive(ctx);
+      const readme = strFromU8(
+        unzipSync(bytes)["LEIA-ME.txt"] ?? new Uint8Array(),
+      );
+      expect(readme).toContain("“assistant”");
     } finally {
       await m.db
-        .delete(journalEntries)
-        .where(eq(journalEntries.userId, ANA.id));
+        .delete(s.assistantConsents)
+        .where(eq(s.assistantConsents.userId, ANA.id));
+      for (const table of [
+        s.habitChecks,
+        s.habits,
+        s.personalGoalSteps,
+        s.personalGoals,
+        s.moodEntries,
+        s.journalEntries,
+        s.weeklyFocus,
+      ]) {
+        await m.db.delete(table);
+      }
     }
   });
 
-  it("leaves the weekly focus out of the export", async () => {
-    const { weeklyFocus } = m.schema;
-    await m.db.insert(weeklyFocus).values({
+  it("brings records without a consent (portability) and the revoked consent alone", async () => {
+    const s = m.schema;
+    await m.db.insert(s.moodEntries).values({
       userId: ANA.id,
-      weekStart: "2026-09-28",
-      focus: "Foco secreto da Ana",
+      day: "2026-10-01",
+      level: 3,
+      note: "Antes da autorização",
     });
     try {
-      const text = JSON.stringify(await exportOf(ANA.id));
-      expect(text).not.toContain("Foco secreto da Ana");
-      expect(text).not.toContain("weekly");
+      const before = await exportOf(ANA.id);
+      expect(before.assistant?.consent).toBeNull();
+      expect(before.assistant?.moods).toHaveLength(1);
+      await m.db.delete(s.moodEntries);
+      await m.db.insert(s.assistantConsents).values({
+        userId: ANA.id,
+        version: "2026-12-05",
+        grantedAt: new Date("2026-12-05T12:00:00Z"),
+        revokedAt: new Date("2026-12-06T12:00:00Z"),
+      });
+      const after = await exportOf(ANA.id);
+      expect(after.assistant?.consent?.revokedAt).toEqual(
+        new Date("2026-12-06T12:00:00Z"),
+      );
+      expect(after.assistant?.moods).toEqual([]);
     } finally {
-      await m.db.delete(weeklyFocus).where(eq(weeklyFocus.userId, ANA.id));
+      await m.db.delete(s.moodEntries);
+      await m.db
+        .delete(s.assistantConsents)
+        .where(eq(s.assistantConsents.userId, ANA.id));
     }
   });
 
@@ -458,9 +511,11 @@ describe("exporting all of one's data", () => {
       files["lancamentos.csv"],
     );
     expect(csv).toBe(transactionsCsv(await listExportRows(ctx, {})));
-    expect(strFromU8(files["LEIA-ME.txt"] ?? new Uint8Array())).toContain(
-      "Cópia dos seus dados no Prumo",
-    );
+    const readme = strFromU8(files["LEIA-ME.txt"] ?? new Uint8Array());
+    expect(readme).toContain("Cópia dos seus dados no Prumo");
+    // Nothing of the Assistente for someone who never used it.
+    expect(json.assistant).toBeNull();
+    expect(readme).not.toMatch(/assistente|assistant/i);
   });
 });
 
