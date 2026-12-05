@@ -1,7 +1,8 @@
 // Vercel Web Analytics filter: the Assistente (assistente_pessoal) is
-// sensitive early access, so no visit to it is counted. Pure, testable.
+// sensitive early access, so no visit to it (nor to its page in Ajustes) is
+// counted. Pure, testable.
 
-const PRIVATE_PREFIXES = ["/assistente"];
+const PRIVATE_PREFIXES = ["/assistente", "/ajustes/assistente"];
 
 function pathOf(url: string): string {
   try {

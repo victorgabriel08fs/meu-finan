@@ -12,6 +12,7 @@ import {
   LockKeyhole,
   Shapes,
   ShieldCheck,
+  ShieldOff,
   Sparkles,
   Sprout,
   SunMoon,
@@ -35,7 +36,9 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { adminGatePath } from "@/lib/admin/second-factor";
 import { fullDateLabel } from "@/lib/format/date";
 import { localDayOf } from "@/lib/format/datetime";
+import { hasActiveAssistantConsent } from "@/lib/legal/assistant-consent";
 import { getAdminAccess, requireUser } from "@/server/dal";
+import { getAssistantConsent } from "@/server/domain/assistant-consent";
 import { listCategories } from "@/server/domain/categories";
 import { getUserContext } from "@/server/domain/context";
 import { flagsOverview } from "@/server/domain/flag-admin";
@@ -77,6 +80,7 @@ async function Settings() {
     selfDelete,
     admin,
     sharing,
+    assistantConsent,
   ] = await Promise.all([
     getUserContext(user.id),
     listCategories(user.id),
@@ -98,7 +102,11 @@ async function Settings() {
     flagsRead.then((on) =>
       on.financas_compartilhadas ? sharingCounts(user.id) : null,
     ),
+    getAssistantConsent(user.id),
   ]);
+  // The Assistente's consent shows while active even with the flag off, so
+  // it can still be revoked.
+  const assistantActive = hasActiveAssistantConsent(assistantConsent);
   const expenses = categories.filter(
     (category) => category.kind === "expense",
   ).length;
@@ -214,15 +222,27 @@ async function Settings() {
         </InsetList>
       </section>
 
-      {flags.assistente_pessoal ? (
+      {flags.assistente_pessoal || assistantActive ? (
         <section aria-labelledby="ajustes-assistente">
           <SectionHeader id="ajustes-assistente" title="Assistente" />
           <InsetList aria-labelledby="ajustes-assistente">
+            {flags.assistente_pessoal ? (
+              <InsetListItem
+                icon={<Sprout />}
+                label="Assistente"
+                description="Humor, hábitos, metas, diário e semana"
+                href="/assistente"
+              />
+            ) : null}
             <InsetListItem
-              icon={<Sprout />}
-              label="Assistente"
-              description="Humor, hábitos, metas, diário e semana"
-              href="/assistente"
+              icon={assistantActive ? <ShieldCheck /> : <ShieldOff />}
+              label="Autorização e dados"
+              description={
+                assistantActive && assistantConsent
+                  ? `Autorizado em ${fullDateLabel(localDayOf(assistantConsent.grantedAt, ctx.timeZone))}`
+                  : "Não autorizado"
+              }
+              href="/ajustes/assistente"
             />
           </InsetList>
         </section>

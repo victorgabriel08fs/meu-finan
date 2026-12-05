@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { HabitsTodayCard } from "@/components/assistant/habits-today-card";
 import { JournalHubCard } from "@/components/assistant/journal-hub-card";
@@ -12,7 +11,7 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { pickHabitMoodHighlight } from "@/lib/habits/mood-cross";
 import { weekMood } from "@/lib/weekly-review/mood";
 import { currentWeekStart, weekRange } from "@/lib/weekly-review/week";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { listGoalOptions } from "@/server/domain/goals";
 import {
@@ -26,7 +25,6 @@ import { getMoodEntry, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
 import { personalGoalsHub } from "@/server/domain/personal-goals";
 import { weeklyFocusHub } from "@/server/domain/weekly-review";
-import { isFlagEnabled } from "@/server/flags";
 
 export const metadata: Metadata = { title: "Assistente" };
 
@@ -49,8 +47,7 @@ export default function AssistentePage() {
 }
 
 async function Assistant() {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
   const [
     today,

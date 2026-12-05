@@ -1,21 +1,19 @@
-import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { AssistantTabContent } from "@/components/assistant/assistant-tab-content";
 import { AssistantTabs } from "@/components/assistant/assistant-tabs";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/server/dal";
-import { isFlagEnabled } from "@/server/flags";
+import { requireAssistant } from "@/server/assistant-gate";
 
 /**
- * Title and tabs of the Assistente. The flag is checked here, before anything
- * renders, so a person without it gets the 404 and never sees the title or the
- * tabs (the prerendered layout shows only the skeleton). Each page checks
- * again: a layout does not rerun on client navigation.
+ * Title and tabs of the Assistente. The flag and the consent are checked here,
+ * before anything renders, so a person without the flag gets the 404 and one
+ * without a current consent goes to /assistente/autorizar, never seeing the
+ * title or the tabs (the prerendered layout shows only the skeleton). Each
+ * page checks again: a layout does not rerun on client navigation.
  */
 export async function AssistantShell({ children }: { children: ReactNode }) {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  await requireAssistant();
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Assistente" />

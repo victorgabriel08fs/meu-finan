@@ -866,6 +866,12 @@ describe("deleting an account", () => {
     await m.db
       .insert(s.moodEntries)
       .values({ userId: rui, day: "2026-10-01", level: 2, note: "cansado" });
+    // The Assistente's consent (it goes with the account).
+    await m.db.insert(s.assistantConsents).values({
+      userId: rui,
+      version: "2026-12-05",
+      grantedAt: new Date("2026-10-01T12:00:00Z"),
+    });
     // A page of the Diário (sensitive: it goes with the account).
     await m.db
       .insert(s.journalEntries)

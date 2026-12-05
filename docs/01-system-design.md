@@ -703,7 +703,7 @@ create table user_tips (               -- dicas e novidades vistas (doc 02 §6.1
   primary key (user_id, tip_id)
 );
 
-create table mood_entries (            -- humor do dia (um por pessoa e dia); fora do export por ora
+create table mood_entries (            -- humor do dia (um por pessoa e dia); no export com autorização ativa
   user_id    text not null references "user"(id) on delete cascade,
   day        date not null,            -- dia local (America/Sao_Paulo)
   level      smallint not null check (level between 1 and 5),
@@ -713,7 +713,7 @@ create table mood_entries (            -- humor do dia (um por pessoa e dia); fo
   primary key (user_id, day)
 );
 
-create table habits (                  -- hábitos (flag assistente_pessoal); fora do export por ora
+create table habits (                  -- hábitos (flag assistente_pessoal); no export com autorização ativa
   id            uuid primary key,
   user_id       text not null references "user"(id) on delete cascade,
   name          text not null check (char_length(name) between 1 and 40),
@@ -731,7 +731,7 @@ create table habits (                  -- hábitos (flag assistente_pessoal); fo
   -- índice único parcial: nome sem caixa e sem acento entre os hábitos ativos
 );
 
-create table habit_checks (            -- um dia feito de um hábito; fora do export por ora
+create table habit_checks (            -- um dia feito de um hábito; no export com autorização ativa
   user_id    text not null references "user"(id) on delete cascade,
   habit_id   uuid not null,
   day        date not null,            -- dia local; só os últimos 7 dias podem ser marcados
@@ -740,7 +740,7 @@ create table habit_checks (            -- um dia feito de um hábito; fora do ex
   foreign key (habit_id, user_id) references habits (id, user_id) on delete cascade
 );
 
-create table personal_goals (         -- metas sem dinheiro, com etapas; fora do export por ora
+create table personal_goals (         -- metas sem dinheiro, com etapas; no export com autorização ativa
   id                uuid primary key,
   user_id           text not null references "user"(id) on delete cascade,
   name              text not null check (char_length(name) between 1 and 60),
@@ -770,7 +770,7 @@ create table personal_goal_steps (     -- etapas ordenadas; somem com a meta
   foreign key (goal_id, user_id) references personal_goals (id, user_id) on delete cascade
 );
 
-create table journal_entries (        -- página do diário (uma por pessoa e dia); fora do export por ora
+create table journal_entries (        -- página do diário (uma por pessoa e dia); no export com autorização ativa
   user_id    text not null references "user"(id) on delete cascade,
   day        date not null,            -- dia local
   body       text check (char_length(body) between 1 and 5000),
@@ -786,7 +786,7 @@ create table journal_entries (        -- página do diário (uma por pessoa e di
 -- Busca: f_unaccent(lower(concat_ws(...))) like, só nas linhas da pessoa, sem índice.
 -- O texto nunca vai a logs, Sentry nem analytics (scrub e filtro de /assistente).
 
-create table weekly_focus (           -- foco de uma semana do Assistente (um por pessoa e semana); fora do export por ora
+create table weekly_focus (           -- foco de uma semana do Assistente (um por pessoa e semana); no export com autorização ativa
   user_id    text not null references "user"(id) on delete cascade,
   week_start date not null,            -- a segunda-feira da semana a que o foco se refere
   focus      text not null,
@@ -798,6 +798,22 @@ create table weekly_focus (           -- foco de uma semana do Assistente (um po
 );
 -- Só a semana atual e a próxima aceitam escrita; último salvamento vence (insert ... on conflict).
 -- Dado sensível: o texto nunca vai a logs, Sentry nem analytics (scrub e filtro de /assistente).
+
+create table assistant_consents (    -- autorização do Assistente (LGPD art. 11, I); uma linha por pessoa
+  user_id    text primary key references "user"(id) on delete cascade,
+  version    date not null,            -- ASSISTANT_CONSENT_VERSION do texto autorizado
+  granted_at timestamptz not null,
+  revoked_at timestamptz,              -- preenchido ao revogar; a linha fica como prova
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (revoked_at is null or revoked_at >= granted_at)
+);
+-- Sem nenhuma informação da área. Autorizar de novo limpa revoked_at e atualiza granted_at e version.
+-- Gate no servidor: com a flag e sem linha ativa na versão atual, as páginas de /assistente/* vão para /assistente/autorizar
+-- (`requireAssistant`) e as actions do Assistente recusam (`assistantAction`, ASSISTANT_CONSENT_REQUIRED).
+-- Revogar (`revokeAssistantConsent`, digitando "apagar") apaga numa transação as sete tabelas do Assistente da pessoa,
+-- marca revoked_at e não mexe em finanças; funciona mesmo com a flag desligada. Sem registro na Atividade da administração.
+-- Exportar: `assistant` entra em prumo-dados.json sempre que houver linha de autorização ou registros da área.
 
 create table job_runs (
   id          uuid primary key,

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/app/empty-state";
 import { SectionHeader } from "@/components/app/section-header";
@@ -12,11 +11,10 @@ import {
   journalPreview,
   wordCount,
 } from "@/lib/journal/rules";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { getJournalEntry, listJournalEntries } from "@/server/domain/journal";
 import { getMoodEntry } from "@/server/domain/mood";
-import { isFlagEnabled } from "@/server/flags";
 
 export const metadata: Metadata = { title: "Diário" };
 
@@ -39,8 +37,7 @@ export default function DiarioPage() {
 }
 
 async function Diario() {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
   const [today, list, mood] = await Promise.all([
     getJournalEntry(ctx, ctx.todayIso),
