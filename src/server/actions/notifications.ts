@@ -17,9 +17,8 @@ import { getFlags, isFlagEnabled } from "@/server/flags";
 import { previewReminders } from "@/server/reminders";
 import { ActionError, adminAction, flaggedAction } from "@/server/safe-action";
 import { throttle } from "@/server/security/throttle";
+import { NOTIFICATIONS_OFF as FLAG_OFF } from "./notifications-flag";
 import { notificationPreferencesSchema } from "./schemas";
-
-const FLAG_OFF = "As notificações não estão disponíveis.";
 
 /**
  * The notices of Ajustes › Notificações › Avisos (doc 02 §6.14), behind the

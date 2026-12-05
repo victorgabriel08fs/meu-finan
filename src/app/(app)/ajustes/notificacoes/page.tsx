@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
+import { AssistantReminderSettings } from "@/components/push/assistant-reminder-settings";
 import { PushSettings } from "@/components/push/push-settings";
 import { ReminderSettings } from "@/components/push/reminder-settings";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { getAssistantAccess } from "@/server/assistant-gate";
 import { requireUser } from "@/server/dal";
+import { getAssistantReminderSettings } from "@/server/domain/assistant-reminders";
 import { getUserContext } from "@/server/domain/context";
 import { getNotificationPreferences } from "@/server/domain/preferences";
 import { countPushDevices } from "@/server/domain/push";
@@ -17,7 +20,8 @@ export const metadata: Metadata = { title: "Notificações" };
 /**
  * Ajustes › Notificações (doc 02 §6.14), behind the notificacoes_push flag:
  * notifications on this device and the number on the app icon, then the
- * notices of the daily job and whether they show amounts. The device switch
+ * notices of the daily job, the Assistente's (only with its flag and a
+ * current consent) and whether they show amounts. The device switch
  * is per device (the browser knows its state, so it renders there); the
  * notices are per person, for every device.
  */
@@ -38,13 +42,18 @@ export default function NotificacoesPage() {
 async function Notifications() {
   const user = await requireUser();
   if (!(await isFlagEnabled("notificacoes_push", user.id))) notFound();
-  const [ctx, preferences, devices, nonBusinessDue, bell] = await Promise.all([
-    getUserContext(user.id),
-    getNotificationPreferences(user.id),
-    countPushDevices(user.id),
-    isFlagEnabled("alerta_dia_nao_util", user.id),
-    isFlagEnabled("central_notificacoes", user.id),
-  ]);
+  const [ctx, preferences, devices, nonBusinessDue, bell, assistant] =
+    await Promise.all([
+      getUserContext(user.id),
+      getNotificationPreferences(user.id),
+      countPushDevices(user.id),
+      isFlagEnabled("alerta_dia_nao_util", user.id),
+      isFlagEnabled("central_notificacoes", user.id),
+      getAssistantAccess(user.id),
+    ]);
+  const assistantSettings = assistant.ready
+    ? await getAssistantReminderSettings(user.id)
+    : null;
   // Only the public half reaches the browser.
   const publicKey = vapidKeys()?.publicKey ?? null;
 
@@ -57,6 +66,15 @@ async function Notifications() {
         devices={devices}
         nonBusinessDue={nonBusinessDue}
         bell={bell}
+        assistant={
+          assistantSettings ? (
+            <AssistantReminderSettings
+              initial={assistantSettings}
+              devices={devices}
+              bell={bell}
+            />
+          ) : null
+        }
       />
     </>
   );

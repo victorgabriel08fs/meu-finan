@@ -872,6 +872,10 @@ describe("deleting an account", () => {
       version: "2026-12-05",
       grantedAt: new Date("2026-10-01T12:00:00Z"),
     });
+    // The Assistente's notices (they go with the account).
+    await m.db
+      .insert(s.assistantReminders)
+      .values({ userId: rui, mood: true, moodHour: 17 });
     // A page of the Diário (sensitive: it goes with the account).
     await m.db
       .insert(s.journalEntries)

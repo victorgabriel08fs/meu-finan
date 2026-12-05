@@ -12,6 +12,7 @@ import {
 import { db, type Executor } from "@/server/db/client";
 import {
   assistantConsents,
+  assistantReminders,
   habitChecks,
   habits,
   journalEntries,
@@ -21,6 +22,7 @@ import {
   weeklyFocus,
 } from "@/server/db/schema";
 import { DomainError } from "./errors";
+import { deleteAssistantNotifications } from "./notifications";
 
 /** The person's consent row, or null when they never consented. */
 export async function getAssistantConsent(
@@ -138,8 +140,9 @@ export function hasAssistantData(counts: AssistantDataCounts): boolean {
 
 /**
  * Revokes the consent and erases the records of the Assistente: mood, habits
- * (and their marks), personal goals (and their steps), the Diário and the
- * weekly focus, children first (no reliance on cascades). Finances, financial
+ * (and their marks), personal goals (and their steps), the Diário, the
+ * weekly focus, the Assistente's notices and their settings, children first
+ * (no reliance on cascades). Finances, financial
  * goals (a personal goal only points at one), flags and tips stay. The consent
  * row stays with `revoked_at` as the record (an earlier revocation keeps its
  * date); without one, the records are erased all the same (data from before
@@ -171,6 +174,10 @@ export async function revokeAssistantConsent(
     await tx.delete(moodEntries).where(eq(moodEntries.userId, userId));
     await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
     await tx.delete(weeklyFocus).where(eq(weeklyFocus.userId, userId));
+    await tx
+      .delete(assistantReminders)
+      .where(eq(assistantReminders.userId, userId));
+    await deleteAssistantNotifications(userId, tx);
 
     if (consent && consent.revokedAt === null) {
       await tx

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { defaultFlags } from "@/lib/flags/registry";
 import type { NotificationPayload } from "@/server/db/schema/types";
 import {
+  ASSISTANT_REMINDER_MESSAGES,
+  ASSISTANT_REMINDERS,
+  assistantReminderUrl,
+} from "./assistant";
+import {
   DISCREET_BODY,
   HOME_SUMMARY_HREF,
   payloadHasAmounts,
@@ -239,5 +244,54 @@ describe("the notices of a shared box", () => {
     expect(renderNotice(activity, { discreet: true })?.body).toBe(
       DISCREET_BODY,
     );
+  });
+});
+
+describe("the notices of the Assistente", () => {
+  const assistant = (
+    type: (typeof ASSISTANT_REMINDERS)[number],
+  ): NotificationPayload => ({
+    type,
+    date: "2026-12-05",
+    ...ASSISTANT_REMINDER_MESSAGES[type],
+    url: assistantReminderUrl(type, "2026-12-05"),
+    amounts: false,
+  });
+
+  it("exist only with assistente_pessoal", () => {
+    expect(
+      visibleNotificationTypes(defaultFlags()).filter((type) =>
+        type.startsWith("assistant_"),
+      ),
+    ).toEqual([]);
+    expect(
+      visibleNotificationTypes({
+        ...defaultFlags(),
+        assistente_pessoal: true,
+      }).filter((type) => type.startsWith("assistant_")),
+    ).toEqual([...ASSISTANT_REMINDERS]);
+  });
+
+  it("open their screen with their action, and keep the body in the privacy mode", () => {
+    const expected = {
+      assistant_weekly_review: ["compass", "cat-4", "Revisar a semana"],
+      assistant_mood: ["smile", "cat-5", "Registrar"],
+      assistant_habits: ["list-checks", "cat-3", "Ver hábitos"],
+      assistant_journal: ["book-open", "cat-7", "Escrever"],
+    } as const;
+    for (const type of ASSISTANT_REMINDERS) {
+      const payload = assistant(type);
+      const [icon, tone, label] = expected[type];
+      expect(payloadHasAmounts(payload)).toBe(false);
+      expect(renderNotice(payload, { discreet: true })).toEqual({
+        icon,
+        tone,
+        title: ASSISTANT_REMINDER_MESSAGES[type].title,
+        body: ASSISTANT_REMINDER_MESSAGES[type].body,
+        href: assistantReminderUrl(type, "2026-12-05"),
+        actions: [{ id: "open", label }],
+      });
+    }
+    expect(pushTagOf("assistant_journal")).toBe("assistente-diario");
   });
 });

@@ -1,6 +1,10 @@
 // Shapes stored in jsonb columns. Writers validate them with Zod before saving;
 // these types only describe what is persisted. Rates are decimals (0.1 = 10%).
-import type { ReminderNotificationType, ShareSplitMethod } from "./enums";
+import type {
+  AssistantNotificationType,
+  ReminderNotificationType,
+  ShareSplitMethod,
+} from "./enums";
 
 /** goals.expected_rate; null means the goal has no yield ("sem rendimento"). */
 export type GoalExpectedRate =
@@ -116,6 +120,19 @@ export type NotificationPayload =
        * without it count as "may carry amounts".
        */
       amounts?: boolean;
+    }
+  | {
+      /**
+       * A notice of the Assistente, as it was sent: fixed texts, never
+       * anything the person recorded; `url` carries at most a date.
+       */
+      type: AssistantNotificationType;
+      /** The person's local date it was sent for. */
+      date: string;
+      title: string;
+      body: string;
+      url: string;
+      amounts: false;
     }
   // What a group tells its members (ADR-13). Names are snapshots taken when
   // the notice is recorded; `amounts` says whether the body carries money.

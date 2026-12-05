@@ -35,6 +35,7 @@ import {
 } from "../src/lib/finance";
 import { ASSISTANT_CONSENT_VERSION } from "../src/lib/legal/assistant-consent";
 import { LEGAL_VERSION } from "../src/lib/legal/version";
+import { ASSISTANT_REMINDER_MESSAGES } from "../src/lib/notifications/assistant";
 import { REMINDER_EVENTS } from "../src/lib/notifications/events";
 import { unusualSpendingKey } from "../src/lib/notifications/schedule";
 import { TIPS } from "../src/lib/tips";
@@ -48,6 +49,7 @@ import {
   account,
   accountYield,
   assistantConsents,
+  assistantReminders,
   auditLog,
   categories,
   featureFlagOverrides,
@@ -736,6 +738,17 @@ async function main(): Promise<void> {
     version: ASSISTANT_CONSENT_VERSION,
     grantedAt: new Date(),
   });
+  // Her Assistente's notices: the weekly review, the mood at 14h and the
+  // Diário at 21h; not the habits.
+  await db.insert(assistantReminders).values({
+    userId,
+    weeklyReview: true,
+    mood: true,
+    moodHour: 14,
+    habits: false,
+    journal: true,
+    journalHour: 21,
+  });
   await seedMood(ctx);
   await seedHabits(ctx);
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
@@ -773,7 +786,9 @@ async function main(): Promise<void> {
   console.log("  Lia · usuária comum com o bloqueio por inatividade ligado");
   console.log(`    E-mail: ${LIA_EMAIL}`);
   console.log(`    Senha:  ${LIA_PASSWORD}`);
-  console.log("  Rafa · usuária comum com o Assistente, ainda sem autorizá-lo");
+  console.log(
+    "  Rafa · usuária comum com o Assistente (ainda sem autorizá-lo) e as notificações",
+  );
   console.log(`    E-mail: ${RAFA_EMAIL}`);
   console.log(`    Senha:  ${RAFA_PASSWORD}`);
   console.log("  Carla · convite pendente (vale 72 horas, uma vez só)");
@@ -789,9 +804,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * What the bell lists for Ana: today's "Contas a vencer" (unread, naming the
- * pending Condomínio, so "Marcar como pago" shows), yesterday's weekly summary
- * (read), a monthly summary from 10 days ago (read) and a dismissed notice
- * (kept in the table, off the list).
+ * pending Condomínio, so "Marcar como pago" shows), the Assistente's weekly
+ * review of the last Saturday (unread), yesterday's weekly summary (read), a
+ * monthly summary from 10 days ago (read) and a dismissed notice (kept in the
+ * table, off the list).
  */
 async function seedNotifications(
   userId: string,
@@ -836,6 +852,24 @@ async function seedNotifications(
       createdAt: ago(0),
     });
   }
+  // The Assistente's weekly review of the last Saturday (today, on one).
+  const sinceSaturday = (dayOfWeek(ctx.today) + 1) % 7;
+  const saturday = day(-sinceSaturday);
+  rows.push({
+    userId,
+    type: "assistant_weekly_review",
+    dedupeKey: reminderDedupeKey("assistant_weekly_review", saturday),
+    payload: {
+      type: "assistant_weekly_review",
+      date: saturday,
+      ...ASSISTANT_REMINDER_MESSAGES.assistant_weekly_review,
+      url: "/assistente/semana",
+      amounts: false,
+    },
+    createdAt: new Date(
+      Math.min(Date.now(), Date.parse(`${saturday}T17:00:00-03:00`)),
+    ),
+  });
   rows.push(
     {
       userId,
@@ -1485,13 +1519,16 @@ async function seedPeople(
     .update(userSettings)
     .set({ onboardingDoneAt: ago(17) })
     .where(eq(userSettings.userId, rafaId));
-  await db.insert(featureFlagOverrides).values({
-    userId: rafaId,
-    key: "assistente_pessoal",
-    enabled: true,
-    updatedBy: admin.id,
-    updatedAt: ago(0),
-  });
+  // And the notifications, so Ajustes › Notificações shows her (no device).
+  await db.insert(featureFlagOverrides).values(
+    ["assistente_pessoal", "notificacoes_push"].map((key) => ({
+      userId: rafaId,
+      key,
+      enabled: true,
+      updatedBy: admin.id,
+      updatedAt: ago(0),
+    })),
+  );
 
   // Activity, oldest first (ids are time-ordered) --------------------------------
   const bruno = { id: brunoId, name: "Bruno Lima", email: BRUNO_EMAIL };

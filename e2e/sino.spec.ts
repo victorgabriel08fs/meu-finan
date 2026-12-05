@@ -3,11 +3,12 @@ import { expectNoA11yViolations } from "./axe";
 import { BIG_TEXT, expectNoHorizontalScroll } from "./layout";
 import { chooseTheme } from "./theme";
 
-// para Ana e Bruno e dá a Ana 4 avisos na lista (um não lido, "Condomínio vence
-// em dia não útil", de hoje; "Sua semana", de ontem; "Mercado está 42% acima da
-// média", de 2 dias atrás; "Resumo do mês", de 10 dias atrás, os três últimos
-// lidos) e um dispensado. Roda como Ana, no Pixel 7. O teste
-// de "marcar todas" gasta o único aviso não lido: o demo recria os dados a
+// para Ana e Bruno e dá a Ana 5 avisos na lista (dois não lidos, "Condomínio
+// vence em dia não útil", de hoje, e "Revise a sua semana", do
+// Assistente, do último sábado; "Sua semana", de ontem; "Mercado está 42% acima
+// da média", de 2 dias atrás; "Resumo do mês", de 10 dias atrás, os três
+// últimos lidos) e um dispensado. Roda como Ana, no Pixel 7. O teste
+// de "marcar todas" gasta os avisos não lidos: o demo recria os dados a
 // cada `npm run test:e2e`. "Marcar como pago" não é clicado aqui: pagar o
 // Condomínio mudaria as telas dos testes que rodam depois.
 
@@ -44,7 +45,7 @@ test("o sino mostra o número de não lidas e a folha agrupa por dia", async ({
   page,
 }) => {
   await page.goto("/inicio");
-  await expect(bell(page)).toHaveAccessibleName("Notificações, 1 não lida", {
+  await expect(bell(page)).toHaveAccessibleName("Notificações, 2 não lidas", {
     timeout: 30_000,
   });
   await bell(page).click();
@@ -56,11 +57,19 @@ test("o sino mostra o número de não lidas e a folha agrupa por dia", async ({
       timeout: 30_000,
     },
   );
-  await expect(today.getByText("Não lida:")).toHaveCount(1);
+  await expect(sheet(page).getByText("Não lida:")).toHaveCount(2);
   await expect(
     sheet(page)
       .locator('section[aria-labelledby="notices-week"]')
-      .getByText("Sua semana"),
+      .getByText("Sua semana", { exact: true }),
+  ).toBeVisible();
+  // The Assistente's weekly review (unread), with its action.
+  const review = sheet(page).locator("li", {
+    hasText: "Revise a sua semana",
+  });
+  await expect(review).toBeVisible();
+  await expect(
+    review.getByRole("button", { name: "Revisar a semana" }),
   ).toBeVisible();
   // "Gasto fora do padrão": the demo's notice (read), with its action.
   const unusual = sheet(page)
@@ -86,7 +95,7 @@ test("o sino mostra o número de não lidas e a folha agrupa por dia", async ({
   ).toBeVisible();
   // Every dismiss button is named and at least 44 px.
   const dismiss = sheet(page).getByRole("button", { name: "Dispensar" });
-  await expect(dismiss).toHaveCount(4);
+  await expect(dismiss).toHaveCount(5);
   const box = await dismiss.first().boundingBox();
   expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -96,11 +105,12 @@ test("dispensar tira o aviso da lista e Desfazer o traz de volta", async ({
   page,
 }) => {
   await openBell(page);
-  const week = sheet(page).getByText("Sua semana");
+  const week = sheet(page).getByText("Sua semana", { exact: true });
   await expect(week).toBeVisible();
   const dismissed = actionDone(page);
   await sheet(page)
-    .locator("li", { hasText: "Sua semana" })
+    .locator("li")
+    .filter({ has: page.getByText("Sua semana", { exact: true }) })
     .getByRole("button", { name: "Dispensar" })
     .click();
   await expect(week).toHaveCount(0);
@@ -115,17 +125,20 @@ test("dispensar tira o aviso da lista e Desfazer o traz de volta", async ({
 
   // The server kept it: a fresh load lists it again.
   await openBell(page);
-  await expect(sheet(page).getByText("Sua semana")).toBeVisible();
+  await expect(
+    sheet(page).getByText("Sua semana", { exact: true }),
+  ).toBeVisible();
 });
 
 test("Desfazer do toast pode ser tocado com a folha aberta", async ({
   page,
 }) => {
   await openBell(page);
-  const week = sheet(page).getByText("Sua semana");
+  const week = sheet(page).getByText("Sua semana", { exact: true });
   const dismissed = actionDone(page);
   await sheet(page)
-    .locator("li", { hasText: "Sua semana" })
+    .locator("li")
+    .filter({ has: page.getByText("Sua semana", { exact: true }) })
     .getByRole("button", { name: "Dispensar" })
     .click();
   await expect(week).toHaveCount(0);
@@ -150,7 +163,7 @@ test("tocar num aviso lido fecha a folha e abre o destino", async ({
 }) => {
   await openBell(page);
   await sheet(page)
-    .getByRole("button", { name: /Sua semana/ })
+    .getByRole("button", { name: /Sua semana(?! está)/ })
     .click();
   await expect(page).toHaveURL(/\/relatorios\/calendario/, {
     timeout: 30_000,
@@ -225,7 +238,7 @@ test("no desktop o item da barra lateral abre a mesma folha", async ({
     .locator("aside")
     .getByRole("button", { name: /^Notificações/ });
   await expect(item).toBeVisible({ timeout: 30_000 });
-  await expect(item).toHaveAccessibleName(/^Notificações\s?, 1 não lida$/);
+  await expect(item).toHaveAccessibleName(/^Notificações\s?, 2 não lidas$/);
   await item.click();
   await expect(sheet(page)).toBeVisible();
   await expect(
@@ -254,6 +267,19 @@ test("marcar todas como lidas zera o número, também depois de recarregar", asy
   await expect(bell(page)).toHaveAccessibleName("Notificações", {
     timeout: 30_000,
   });
+});
+
+test("o aviso do Assistente leva à revisão da semana", async ({ page }) => {
+  await openBell(page);
+  const review = sheet(page).locator("li", {
+    hasText: "Revise a sua semana",
+  });
+  await expect(
+    review.getByText("Veja como foi e escolha o foco da próxima."),
+  ).toBeVisible();
+  await review.getByRole("button", { name: "Revisar a semana" }).click();
+  await expect(page).toHaveURL(/\/assistente\/semana/, { timeout: 30_000 });
+  await expect(sheet(page)).toHaveCount(0);
 });
 
 test("com a flag desligada para Ana, o sino some e o servidor recusa a lista", async ({

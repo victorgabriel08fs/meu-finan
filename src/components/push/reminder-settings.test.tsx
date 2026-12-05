@@ -272,3 +272,20 @@ describe("previewMessage", () => {
     expect(previewMessage(3)).toBe("Enviamos 3 prévias para este aparelho.");
   });
 });
+
+describe("the Assistente's section", () => {
+  it("sits between Avisos and Privacidade", () => {
+    const html = renderToStaticMarkup(
+      <ReminderList
+        preferences={DEFAULT_NOTIFICATION_PREFERENCES}
+        monthStartDay={1}
+        devices={1}
+        assistant={<section id="secao-assistente" />}
+        onChange={vi.fn()}
+      />,
+    );
+    const at = html.indexOf("secao-assistente");
+    expect(at).toBeGreaterThan(html.indexOf("notificacoes-avisos"));
+    expect(at).toBeLessThan(html.indexOf("notificacoes-privacidade"));
+  });
+});

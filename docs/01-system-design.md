@@ -815,6 +815,24 @@ create table assistant_consents (    -- autorização do Assistente (LGPD art. 1
 -- marca revoked_at e não mexe em finanças; funciona mesmo com a flag desligada. Sem registro na Atividade da administração.
 -- Exportar: `assistant` entra em prumo-dados.json sempre que houver linha de autorização ou registros da área.
 
+create table assistant_reminders (   -- avisos do Assistente (flag assistente_pessoal + notificacoes_push); uma linha por pessoa
+  user_id      text primary key references "user"(id) on delete cascade,
+  weekly_review boolean not null default true,    -- revisão da semana: sábado e, sem foco salvo, domingo
+  mood         boolean not null default false,
+  mood_hour    smallint not null default 14,
+  habits       boolean not null default false,
+  habits_hour  smallint not null default 20,
+  journal      boolean not null default false,
+  journal_hour smallint not null default 21,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (mood_hour between 0 and 23 and habits_hour between 0 and 23 and journal_hour between 0 and 23)
+);
+-- Sem linha = padrões (src/lib/notifications/assistant.ts). Horário local; as opções oferecidas são validadas na action.
+-- Os avisos (`assistant_weekly_review`, `_mood`, `_habits`, `_journal`) usam texto constante, que não revela o que foi registrado,
+-- e vão ao sino (dedupe por pessoa, tipo e dia) e ao push (TTL de 3 h). Revogar a autorização apaga a linha e os avisos do sino.
+-- Exportar: entra no bloco `assistant` de prumo-dados.json.
+
 create table job_runs (
   id          uuid primary key,
   job         text not null,
@@ -1071,7 +1089,7 @@ Uma pessoa gera ~1.500–5.000 lançamentos/ano. Com os índices acima, agregaç
 - **Leitura**: Server Components chamam a camada de domínio (`src/server/domain/*`), cujas funções recebem `userId`/`UserContext` explicitamente. Sem chamadas HTTP internas.
 - **Escrita**: Server Actions (`src/server/actions/*`) criadas com `authAction` (next-safe-action). Toda action: autentica (sessão verificada no servidor) → valida com Zod → chama o domínio, que **verifica a posse de todo id referenciado** (conta, categoria, meta, fatura) e executa numa transação (`db.transaction`) → atualiza a tela com `refresh()` → retorna DTO.
 - **Dentro de uma transação, só o `tx`**: o PGlite tem uma conexão só, então uma consulta pelo `db` global com uma transação aberta trava. Funções auxiliares recebem um `Executor` (`db` ou `tx`).
-- **Rotas**: todo Route Handler começa verificando a sessão (`getSession()` do DAL; sem sessão → 401). Exceções: `/api/auth/*` (Better Auth), `/api/cron/daily` (`CRON_SECRET`) e o aviso de upload concluído do Vercel Blob (assinado, §7.3).
+- **Rotas**: todo Route Handler começa verificando a sessão (`getSession()` do DAL; sem sessão → 401). Exceções: `/api/auth/*` (Better Auth), `/api/cron/*` (`CRON_SECRET`) e o aviso de upload concluído do Vercel Blob (assinado, §7.3).
 - **Nunca** aceitar `userId` vindo do cliente. **Nunca** retornar linhas cruas do banco — sempre DTOs com os campos que a tela usa.
 - **Idempotência**: o cliente gera o `id` (UUIDv7) de lançamentos; o insert usa `on conflict (id) do nothing`. Reenvio por rede instável ou fila offline não duplica.
 
@@ -1167,6 +1185,7 @@ export const requireUser = cache(async () => {
 | `GET /api/notificacoes?antes&limite` | central do sino (doc 02 §6.15), atrás da flag `central_notificacoes` (desligada: 404); `antes` é o cursor, `limite=0` devolve só a contagem; `Cache-Control: private, no-store` | `{ unread, items: [{ id, type, icon, tone, createdAt, read, title, body, hasAmounts, href, actions, transactionId? }], next }`, já renderizados pelo registro `src/lib/notifications/kinds.ts`; só as da própria pessoa, sem as dispensadas |
 | `GET /api/export/data` | "Exportar todos os dados" (§11.8): ZIP com `prumo-dados.json`, `lancamentos.csv` e `LEIA-ME.txt`; sessão (401), login recente de 15 min (403), cabeçalho `X-Requested-With` (400), 3 por 10 minutos (429), até 4 MB | `application/zip` (`Content-Disposition: attachment; filename=prumo-dados-AAAA-MM-DD.zip`) |
 | `GET /api/cron/daily` | job diário; protegido por `CRON_SECRET`, sem sessão | relatório do `job_runs` |
+| `GET /api/cron/assistant/[slot]` | avisos do Assistente; `slot` é a hora (UTC-3) de um dos crons do `vercel.json` (14, 17, 19, 20, 21, 22; outro valor: 404); `CRON_SECRET`, sem sessão | resumo de envios; cada execução envia o que já venceu no horário de cada pessoa e ainda não saiu (idempotente) |
 
 Todas as rotas de `/api/v1` e `/api/og` verificam a sessão no servidor antes de qualquer leitura (sem sessão → 401 `UNAUTHORIZED`). No upload, a sessão é exigida ao gerar o token (`onBeforeGenerateToken`); o aviso de upload concluído (`onUploadCompleted`) vem dos servidores do Vercel Blob, sem sessão, e é autenticado pela assinatura que o próprio `handleUpload` verifica.
 
@@ -1321,7 +1340,7 @@ O app é do dono e, se ele quiser, de quem ele convidar (uso pessoal ou familiar
 - **Sem cadastro público**, nem agora nem depois: a primeira conta é criada uma única vez (§11.1); depois dela, uma conta nova só nasce de um convite feito por um administrador no painel (§11.9).
 - **Só sete páginas sem sessão**: `/` (a homepage, estática, sem dado e sem ação além de "Entrar"; com cookie de sessão, o `proxy.ts` manda para `/inicio`), `/termos` e `/privacidade` (estáticas, públicas com ou sem sessão, §11.8), `/entrar`, `/primeiro-acesso`, `/recuperar` e `/convite/[token]` (mais os arquivos públicos: manifest, ícones, service worker, imagem de pré-visualização `/opengraph-image` e `/twitter-image`, splash do iOS `/splash/*`). As três últimas só abrem com o próprio token. Todo o resto exige sessão. O nome do app é Prumo; o identificador técnico (`meu-finan`) fica nas chaves locais, no pacote e no demo.
 - **Isolamento por conta**: toda consulta das finanças é filtrada pelo `user_id` da sessão e confere a posse de cada id recebido. O painel de administração não mostra o dinheiro de ninguém e não há personificação. Um link de redefinição abre a conta para a qual foi gerado, por isso a Atividade registra quem o gerou e quando foi usado, e a conta do dono não recebe esse link nem pode ser excluída pelo painel (§11.9).
-- **Verificação no servidor em toda camada**: cada página, Server Action e Route Handler confere a sessão pelo DAL (§11.5). Exceções: `/api/auth/*` (o próprio Better Auth), `/api/cron/daily` (segredo próprio) e o aviso de upload concluído do Vercel Blob (assinado, §7.3). O `proxy.ts` só redireciona — nunca é a única checagem.
+- **Verificação no servidor em toda camada**: cada página, Server Action e Route Handler confere a sessão pelo DAL (§11.5). Exceções: `/api/auth/*` (o próprio Better Auth), `/api/cron/*` (segredo próprio) e o aviso de upload concluído do Vercel Blob (assinado, §7.3). O `proxy.ts` só redireciona — nunca é a única checagem.
 - **Falha fechada**: sem `SETUP_TOKEN` ou `OWNER_EMAIL`, o primeiro acesso fica desligado; sem `RECOVERY_TOKEN`, a recuperação; sem `CRON_SECRET`, o cron. Nunca abertos.
 
 ### 11.1 Primeiro acesso (`/primeiro-acesso`)

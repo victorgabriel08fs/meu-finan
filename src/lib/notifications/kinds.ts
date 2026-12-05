@@ -16,6 +16,7 @@ import type {
   ReminderNotificationType,
 } from "@/server/db/schema/enums";
 import type { NotificationPayload } from "@/server/db/schema/types";
+import { type AssistantReminder, isAssistantReminder } from "./assistant";
 import { isReminderEvent } from "./events";
 
 /** Icons the sheet can draw (it maps each name to a Lucide icon). */
@@ -34,6 +35,11 @@ export const NOTICE_ICONS = [
   "piggy-bank",
   "trophy",
   "trending-up",
+  "calendar-check",
+  "smile",
+  "list-checks",
+  "book-open",
+  "compass",
 ] as const;
 export type NoticeIconName = (typeof NOTICE_ICONS)[number];
 
@@ -168,6 +174,46 @@ function reminderKind(
   };
 }
 
+type AssistantPayload = Extract<
+  NotificationPayload,
+  { type: AssistantReminder }
+>;
+
+function isAssistantPayload(
+  payload: NotificationPayload,
+): payload is AssistantPayload {
+  return isAssistantReminder(payload.type);
+}
+
+/**
+ * The Assistente's notices: fixed texts with no amounts (the privacy mode
+ * keeps the body), only for people with its flag.
+ */
+function assistantKind(
+  icon: NoticeIconName,
+  tone: NoticeTone,
+  pushTag: string,
+  actionLabel: string,
+): NoticeKind {
+  return {
+    icon,
+    tone,
+    flag: "assistente_pessoal",
+    pushTag,
+    render: (payload) => {
+      if (!isAssistantPayload(payload)) {
+        throw new Error(`Not an assistant payload: ${payload.type}`);
+      }
+      return {
+        title: payload.title,
+        body: payload.body,
+        href: payload.url,
+        actions: [{ id: "open", label: actionLabel }],
+      };
+    },
+  };
+}
+
 /** What a group tells its members (ADR-13): rendered from the payload. */
 function shareKind(
   icon: NoticeIconName,
@@ -250,6 +296,30 @@ export const NOTICE_KINDS: Partial<Record<NotificationType, NoticeKind>> = {
     "cat-6",
     "gasto-fora-do-padrao",
     "Ver gastos",
+  ),
+  assistant_weekly_review: assistantKind(
+    "compass",
+    "cat-4",
+    "assistente-semana",
+    "Revisar a semana",
+  ),
+  assistant_mood: assistantKind(
+    "smile",
+    "cat-5",
+    "assistente-humor",
+    "Registrar",
+  ),
+  assistant_habits: assistantKind(
+    "list-checks",
+    "cat-3",
+    "assistente-habitos",
+    "Ver hábitos",
+  ),
+  assistant_journal: assistantKind(
+    "book-open",
+    "cat-7",
+    "assistente-diario",
+    "Escrever",
   ),
   share_invite: shareKind(
     "user-plus",
