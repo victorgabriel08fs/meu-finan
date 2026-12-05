@@ -33,6 +33,7 @@ import {
   parse,
   toYearMonth,
 } from "../src/lib/finance";
+import { ASSISTANT_CONSENT_VERSION } from "../src/lib/legal/assistant-consent";
 import { LEGAL_VERSION } from "../src/lib/legal/version";
 import { REMINDER_EVENTS } from "../src/lib/notifications/events";
 import { unusualSpendingKey } from "../src/lib/notifications/schedule";
@@ -46,6 +47,7 @@ import {
   accessLinks,
   account,
   accountYield,
+  assistantConsents,
   auditLog,
   categories,
   featureFlagOverrides,
@@ -113,6 +115,10 @@ const DANI_PASSWORD = "meu-finan-dani";
 // reaches another spec.
 const LIA_EMAIL = "lia@meu-finan.local";
 const LIA_PASSWORD = "meu-finan-lia";
+// The Assistente's flag without its consent: /assistente/autorizar on the
+// first visit (e2e/assistente-consentimento.spec.ts).
+const RAFA_EMAIL = "rafa@meu-finan.local";
+const RAFA_PASSWORD = "meu-finan-rafa";
 
 /** Creates .env.local with fresh local secrets the first time. */
 function ensureEnvFile(): boolean {
@@ -724,6 +730,12 @@ async function main(): Promise<void> {
   const origin = new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000")
     .origin;
   const inviteUrl = await seedPeople({ id: userId, name: "Ana" }, origin);
+  // Ana authorized the current text of the Assistente (LGPD art. 11, I).
+  await db.insert(assistantConsents).values({
+    userId,
+    version: ASSISTANT_CONSENT_VERSION,
+    grantedAt: new Date(),
+  });
   await seedMood(ctx);
   await seedHabits(ctx);
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
@@ -731,7 +743,7 @@ async function main(): Promise<void> {
   await seedWeeklyFocus(ctx);
 
   // Tips -----------------------------------------------------------------------
-  // Off for every account (Ana, Bruno, Dani and the pending invite) with --sem-dicas.
+  // Off for every account of the demo (and the pending invite) with --sem-dicas.
   const tipsOff = process.argv.includes("--sem-dicas");
   if (tipsOff) {
     const people = await db.select({ id: user.id }).from(user);
@@ -761,6 +773,9 @@ async function main(): Promise<void> {
   console.log("  Lia · usuária comum com o bloqueio por inatividade ligado");
   console.log(`    E-mail: ${LIA_EMAIL}`);
   console.log(`    Senha:  ${LIA_PASSWORD}`);
+  console.log("  Rafa · usuária comum com o Assistente, ainda sem autorizá-lo");
+  console.log(`    E-mail: ${RAFA_EMAIL}`);
+  console.log(`    Senha:  ${RAFA_PASSWORD}`);
   console.log("  Carla · convite pendente (vale 72 horas, uma vez só)");
   console.log(`    ${inviteUrl}`);
   if (created) {
@@ -1437,6 +1452,42 @@ async function seedPeople(
   await db.insert(featureFlagOverrides).values({
     userId: liaId,
     key: "bloqueio_inatividade",
+    enabled: true,
+    updatedBy: admin.id,
+    updatedAt: ago(0),
+  });
+
+  // Rafa: a regular account with the Assistente's flag but no consent yet,
+  // onboarding done, no finances.
+  const rafaId = randomBytes(16).toString("hex");
+  await db.insert(user).values({
+    id: rafaId,
+    name: "Rafa Nunes",
+    email: RAFA_EMAIL,
+    emailVerified: false,
+    role: "user",
+    createdAt: ago(18),
+    updatedAt: ago(17),
+    legalVersion: LEGAL_VERSION,
+    legalAcceptedAt: new Date(),
+  });
+  await db.insert(account).values({
+    id: randomBytes(16).toString("hex"),
+    accountId: rafaId,
+    providerId: "credential",
+    userId: rafaId,
+    password: await hashPassword(RAFA_PASSWORD),
+    createdAt: ago(17),
+    updatedAt: ago(17),
+  });
+  await ensureOwnerDefaults(rafaId);
+  await db
+    .update(userSettings)
+    .set({ onboardingDoneAt: ago(17) })
+    .where(eq(userSettings.userId, rafaId));
+  await db.insert(featureFlagOverrides).values({
+    userId: rafaId,
+    key: "assistente_pessoal",
     enabled: true,
     updatedBy: admin.id,
     updatedAt: ago(0),
