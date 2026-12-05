@@ -95,3 +95,12 @@ export function condominioMonth(): string {
   });
   return monthOf(parse(today));
 }
+
+/**
+ * A regular account with the Assistente's flag but no consent yet: every page
+ * of the area sends her to /assistente/autorizar. No finances. Only
+ * assistente-consentimento.spec.ts signs in with it (it authorizes and
+ * revokes).
+ */
+export const RAFA_EMAIL = "rafa@meu-finan.local";
+export const RAFA_PASSWORD = "meu-finan-rafa";

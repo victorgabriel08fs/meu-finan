@@ -27,6 +27,15 @@ describe("filterAnalyticsEvent", () => {
     ).toBeNull();
   });
 
+  it("drops the Assistente's page in Ajustes and keeps Ajustes", () => {
+    expect(
+      filterAnalyticsEvent(event("https://app.test/ajustes/assistente")),
+    ).toBeNull();
+    expect(
+      filterAnalyticsEvent(event("https://app.test/ajustes")),
+    ).not.toBeNull();
+  });
+
   it("drops the Diário's pages, with or without a day", () => {
     for (const url of [
       "https://app.test/assistente/diario",

@@ -22,6 +22,11 @@ vi.mock("@/server/dal", () => ({
 }));
 process.env.DATABASE_URL = "pglite:memory";
 
+import {
+  ASSISTANT_CONSENT_REQUIRED,
+  ASSISTANT_CONSENT_VERSION,
+} from "@/lib/legal/assistant-consent";
+
 type Modules = {
   db: typeof import("./db/client")["db"];
   schema: typeof import("./db/schema");
@@ -58,6 +63,15 @@ beforeEach(async () => {
   await m.db
     .insert(m.schema.featureFlagOverrides)
     .values({ userId: "ana", key: "assistente_pessoal", enabled: true });
+  // Both consented (the gate's own cases remove or age it).
+  await m.db.delete(m.schema.assistantConsents);
+  await m.db.insert(m.schema.assistantConsents).values(
+    ["ana", "bruno"].map((userId) => ({
+      userId,
+      version: ASSISTANT_CONSENT_VERSION,
+      grantedAt: new Date(),
+    })),
+  );
 });
 
 async function today(userId: string) {
@@ -65,6 +79,30 @@ async function today(userId: string) {
 }
 
 describe("assistant actions", () => {
+  it("refuse with the flag but no current consent, changing nothing", async () => {
+    await m.db.delete(m.schema.assistantConsents);
+    expect(
+      (await m.actions.saveMoodAction({ day: await today("ana"), level: 3 }))
+        ?.serverError,
+    ).toBe(ASSISTANT_CONSENT_REQUIRED);
+    // A consent to an older text asks again too.
+    await m.db.insert(m.schema.assistantConsents).values({
+      userId: "ana",
+      version: "2020-01-01",
+      grantedAt: new Date("2020-01-01T12:00:00Z"),
+    });
+    expect(
+      (await m.actions.saveMoodAction({ day: await today("ana"), level: 3 }))
+        ?.serverError,
+    ).toBe(ASSISTANT_CONSENT_REQUIRED);
+    expect(
+      await m.mood.getMoodEntry(
+        await m.context.getUserContext("ana"),
+        await today("ana"),
+      ),
+    ).toBeNull();
+  });
+
   it("refuse without the flag (off by default)", async () => {
     signedIn.id = "bruno";
     const day = await today("bruno");

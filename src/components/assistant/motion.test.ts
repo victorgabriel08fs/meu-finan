@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONSENT_NUDGE_PX,
   celebrationSparks,
   LIST_STAGGER_MAX,
   LIST_STAGGER_MS,
+  nudgeKeyframes,
   ringDashOffset,
   staggerDelay,
   tabDirection,
@@ -72,5 +74,15 @@ describe("weekDirection", () => {
     expect(weekDirection("2026-11-30", "2026-11-23")).toBe(-1);
     expect(weekDirection("2026-11-30", "2026-11-30")).toBe(0);
     expect(weekDirection(null, "2026-11-30")).toBe(0);
+  });
+});
+
+describe("nudgeKeyframes", () => {
+  it("shakes three times and comes back to rest", () => {
+    const frames = nudgeKeyframes(CONSENT_NUDGE_PX);
+    expect(frames[0]).toBe(0);
+    expect(frames.at(-1)).toBe(0);
+    expect(frames.filter((x) => x === CONSENT_NUDGE_PX)).toHaveLength(3);
+    expect(Math.max(...frames.map(Math.abs))).toBe(CONSENT_NUDGE_PX);
   });
 });

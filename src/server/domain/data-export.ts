@@ -22,6 +22,7 @@ import { db, type Transaction } from "@/server/db/client";
 import {
   account,
   accountYield,
+  assistantConsents,
   auditLog,
   balanceSnapshots,
   budgets,
@@ -32,10 +33,16 @@ import {
   featureFlagOverrides,
   finAccounts,
   goals,
+  habitChecks,
+  habits,
   imports,
   installmentPlans,
+  journalEntries,
+  moodEntries,
   notifications,
   passkey,
+  personalGoalSteps,
+  personalGoals,
   pushSubscriptions,
   recurrences,
   recurrenceTags,
@@ -55,6 +62,7 @@ import {
   user,
   userSettings,
   userTips,
+  weeklyFocus,
 } from "@/server/db/schema";
 import packageJson from "../../../package.json";
 import type { UserContext } from "./context";
@@ -87,24 +95,20 @@ export const EXPORTED_USER_TABLES = [
   "passkey",
   "push_subscriptions",
   "account",
+  "assistant_consents",
+  "mood_entries",
+  "habits",
+  "habit_checks",
+  "personal_goals",
+  "personal_goal_steps",
+  "journal_entries",
+  "weekly_focus",
 ] as const;
 
 /** Tables with a user_id column left out, and why. */
 export const NOT_EXPORTED_USER_TABLES: Record<string, string> = {
   access_links:
     "Links de convite e redefinição: só guardam segredos (seletor e hash) e datas.",
-  habit_checks: "Marcações dos hábitos: idem.",
-  habits:
-    "Hábitos: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
-  journal_entries:
-    "Diário: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
-  mood_entries:
-    "Humor: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
-  personal_goal_steps: "Etapas das metas pessoais: idem.",
-  personal_goals:
-    "Metas pessoais: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
-  weekly_focus:
-    "Foco da semana do Assistente: dado sensível em acesso antecipado; entra no export antes de a área abrir para outras pessoas (tarefas A6).",
 };
 
 // Every column except user_id (and the secrets, where a table has them).
@@ -140,6 +144,14 @@ const {
 } = getTableColumns(imports);
 const { userId: _simulationUser, ...simulationColumns } =
   getTableColumns(simulations);
+const { userId: _habitUser, ...habitColumns } = getTableColumns(habits);
+const { userId: _personalGoalUser, ...personalGoalColumns } =
+  getTableColumns(personalGoals);
+const {
+  userId: _stepUser,
+  goalId: _stepGoal,
+  ...stepColumns
+} = getTableColumns(personalGoalSteps);
 
 /** Groups every `[key, value]` row into a map of lists. */
 function groupBy<K, V>(rows: readonly [K, V][]): Map<K, V[]> {
@@ -309,6 +321,7 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
     .where(eq(featureFlagOverrides.userId, userId));
 
   const sharing = await readSharing(tx, userId);
+  const assistant = await readAssistant(tx, userId);
 
   const [password] = await tx
     .select({ id: account.id })
@@ -394,6 +407,7 @@ async function readAccountData(tx: Transaction, userId: string, now: Date) {
     tipsSeen,
     flagOverrides,
     sharing,
+    assistant,
     access: {
       hasPassword: password !== undefined,
       passkeys,
@@ -594,6 +608,109 @@ function groupHeader(row: {
   };
 }
 
+/**
+ * The Assistente (flag `assistente_pessoal`): the consent row, when there is
+ * one (the record of what was consented and when, revoked or not), and every
+ * record of the area the person still has, with or without a consent
+ * (portability, LGPD art. 18, V). Null when there is neither. Children are
+ * read apart and grouped here (no subquery); no user_id nor the Diário's
+ * revision.
+ */
+async function readAssistant(tx: Transaction, userId: string) {
+  const [consent] = await tx
+    .select({
+      version: assistantConsents.version,
+      grantedAt: assistantConsents.grantedAt,
+      revokedAt: assistantConsents.revokedAt,
+    })
+    .from(assistantConsents)
+    .where(eq(assistantConsents.userId, userId));
+  const moods = await tx
+    .select({
+      day: moodEntries.day,
+      level: moodEntries.level,
+      note: moodEntries.note,
+      createdAt: moodEntries.createdAt,
+      updatedAt: moodEntries.updatedAt,
+    })
+    .from(moodEntries)
+    .where(eq(moodEntries.userId, userId))
+    .orderBy(moodEntries.day);
+  const habitRows = await tx
+    .select(habitColumns)
+    .from(habits)
+    .where(eq(habits.userId, userId))
+    .orderBy(habits.sortOrder, habits.createdAt);
+  const checkedDays = groupBy(
+    (
+      await tx
+        .select({ habitId: habitChecks.habitId, day: habitChecks.day })
+        .from(habitChecks)
+        .where(eq(habitChecks.userId, userId))
+        .orderBy(habitChecks.day)
+    ).map((row): [string, string] => [row.habitId, row.day]),
+  );
+  const goalRows = await tx
+    .select(personalGoalColumns)
+    .from(personalGoals)
+    .where(eq(personalGoals.userId, userId))
+    .orderBy(personalGoals.sortOrder, personalGoals.createdAt);
+  const steps = groupBy(
+    (
+      await tx
+        .select({ goalId: personalGoalSteps.goalId, step: stepColumns })
+        .from(personalGoalSteps)
+        .where(eq(personalGoalSteps.userId, userId))
+        .orderBy(personalGoalSteps.sortOrder, personalGoalSteps.createdAt)
+    ).map((row): [string, typeof row.step] => [row.goalId, row.step]),
+  );
+  const journal = await tx
+    .select({
+      day: journalEntries.day,
+      body: journalEntries.body,
+      wentWell: journalEntries.wentWell,
+      worried: journalEntries.worried,
+      grateful: journalEntries.grateful,
+      createdAt: journalEntries.createdAt,
+      updatedAt: journalEntries.updatedAt,
+    })
+    .from(journalEntries)
+    .where(eq(journalEntries.userId, userId))
+    .orderBy(journalEntries.day);
+  const focus = await tx
+    .select({
+      weekStart: weeklyFocus.weekStart,
+      focus: weeklyFocus.focus,
+      createdAt: weeklyFocus.createdAt,
+      updatedAt: weeklyFocus.updatedAt,
+    })
+    .from(weeklyFocus)
+    .where(eq(weeklyFocus.userId, userId))
+    .orderBy(weeklyFocus.weekStart);
+
+  const empty =
+    moods.length === 0 &&
+    habitRows.length === 0 &&
+    goalRows.length === 0 &&
+    journal.length === 0 &&
+    focus.length === 0;
+  if (!consent && empty) return null;
+  return {
+    consent: consent ?? null,
+    moods,
+    habits: habitRows.map((habit) => ({
+      ...habit,
+      checkedDays: checkedDays.get(habit.id) ?? [],
+    })),
+    personalGoals: goalRows.map((goal) => ({
+      ...goal,
+      steps: steps.get(goal.id) ?? [],
+    })),
+    journal,
+    weeklyFocus: focus,
+  };
+}
+
 const dateFormat = (timeZone: string) =>
   new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone });
 const timeFormat = (timeZone: string) =>
@@ -612,7 +729,11 @@ export async function buildAccountDataArchive(
   const csv = transactionsCsv(await listExportRows(ctx, {}));
   const label = `${dateFormat(ctx.timeZone).format(now)}, ${timeFormat(ctx.timeZone).format(now)}`;
   const bytes = buildDataArchive(
-    { json: JSON.stringify(data, null, 2), csv, readme: dataReadme(label) },
+    {
+      json: JSON.stringify(data, null, 2),
+      csv,
+      readme: dataReadme(label, { assistant: data.assistant !== null }),
+    },
     now,
   );
   return { bytes, filename: dataArchiveName(ctx.todayIso) };

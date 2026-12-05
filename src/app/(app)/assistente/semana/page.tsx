@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
@@ -21,10 +20,9 @@ import {
   resolveWeek,
   shiftWeek,
 } from "@/lib/weekly-review/week";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { weeklyReview } from "@/server/domain/weekly-review";
-import { isFlagEnabled } from "@/server/flags";
 
 // Static: the title reaches the browser's history and third-party analytics.
 export const metadata: Metadata = { title: "Revisão da semana" };
@@ -53,8 +51,7 @@ async function Week({
 }: {
   searchParams: PageProps<"/assistente/semana">["searchParams"];
 }) {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const [{ semana }, ctx] = await Promise.all([
     searchParams,
     getUserContext(user.id),

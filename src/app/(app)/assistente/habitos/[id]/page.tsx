@@ -5,10 +5,9 @@ import { z } from "zod";
 import { HabitDetailView } from "@/components/assistant/habit-detail";
 import { HabitMoodCard } from "@/components/assistant/habit-mood-card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { habitDetail } from "@/server/domain/habits";
-import { isFlagEnabled } from "@/server/flags";
 
 // Static: the habit's name is sensitive and the title reaches the browser's
 // history and third-party analytics.
@@ -36,8 +35,7 @@ async function Habit({
 }: {
   params: PageProps<"/assistente/habitos/[id]">["params"];
 }) {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const ctx = await getUserContext(user.id);

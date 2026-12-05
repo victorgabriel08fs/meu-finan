@@ -1,6 +1,5 @@
 import { Smile } from "lucide-react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/app/empty-state";
 import { SectionHeader } from "@/components/app/section-header";
@@ -8,11 +7,10 @@ import { MoodHistory } from "@/components/assistant/mood-history";
 import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
 import { PatternsCard } from "@/components/assistant/patterns-card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { moodHistory, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
-import { isFlagEnabled } from "@/server/flags";
 
 export const metadata: Metadata = { title: "Humor" };
 
@@ -32,8 +30,7 @@ export default function HumorPage() {
 }
 
 async function Humor() {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
   const [days, insight, patterns] = await Promise.all([
     moodHistory(ctx),
