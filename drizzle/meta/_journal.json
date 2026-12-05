@@ -197,6 +197,13 @@
       "when": 1796344553587,
       "tag": "0027_assistente_semana",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796480390831,
+      "tag": "0028_assistente_consentimento",
+      "breakpoints": true
     }
   ]
 }

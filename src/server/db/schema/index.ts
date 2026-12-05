@@ -3,6 +3,7 @@
 // drizzle-kit reads this file (see drizzle.config.ts) and so does the db client.
 export * from "./accounts";
 export * from "./admin";
+export * from "./assistant-consent";
 export * from "./auth";
 export * from "./categories";
 export * from "./enums";
