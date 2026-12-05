@@ -29,3 +29,4 @@ export * from "./spendable-by-day";
 export * from "./spending-by-mood";
 export * from "./split";
 export * from "./tax";
+export * from "./week-budget";
