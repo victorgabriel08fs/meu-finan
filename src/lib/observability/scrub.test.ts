@@ -280,6 +280,28 @@ describe("sensitive keys", () => {
     expect(out.tags?.q).toBe("[removido]");
   });
 
+  it("removes the weekly focus, highlights and suggestions", () => {
+    const out = scrubEvent({
+      tags: {
+        focus: "x",
+        foco: "x",
+        weeklyFocus: "x",
+        highlights: "x",
+        suggestions: "x",
+        route: "/a",
+      },
+    });
+    expect(Object.values(out.tags ?? {}).filter((v) => v === "x")).toEqual([]);
+    expect(out.tags).toMatchObject({ route: "/a" });
+  });
+
+  it("cuts the params of a weekly focus check violation", () => {
+    const out = scrubText(
+      'Failed query: insert into "weekly_focus" ... violates check constraint "weekly_focus_focus_check" params: user,2026-11-30,Foco secreto da semana',
+    );
+    expect(out).not.toContain("Foco secreto");
+  });
+
   it("keeps the allowed contexts whole", () => {
     const out = scrubEvent({
       contexts: {
