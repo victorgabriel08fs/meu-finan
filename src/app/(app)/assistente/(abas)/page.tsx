@@ -24,13 +24,14 @@ import { journalHub } from "@/server/domain/journal";
 import { getMoodEntry, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
 import { personalGoalsHub } from "@/server/domain/personal-goals";
+import { getSleepEntry, lastSleepMinutes } from "@/server/domain/sleep";
 import { weeklyFocusHub } from "@/server/domain/weekly-review";
 
 export const metadata: Metadata = { title: "Assistente" };
 
 /**
  * Assistente (doc 02 §6.21), early access behind assistente_pessoal: the
- * week's focus and the way into its review, today's mood and habits, the next steps of the personal goals, the way into today's page of the
+ * week's focus and the way into its review, today's mood (and night) and habits, the next steps of the personal goals, the way into today's page of the
  * Diário (never its text), the patterns of the mood with money (or, while there is
  * none, how it moves spending) and the way to the habits, the goals and
  * the history (the tabs above).
@@ -59,6 +60,8 @@ async function Assistant() {
     financialOptions,
     journal,
     weekFocus,
+    sleep,
+    sleepDefault,
   ] = await Promise.all([
     getMoodEntry(ctx, ctx.todayIso),
     moodSpendingInsight(ctx),
@@ -69,6 +72,8 @@ async function Assistant() {
     listGoalOptions(ctx),
     journalHub(ctx),
     weeklyFocusHub(ctx),
+    getSleepEntry(ctx, ctx.todayIso),
+    lastSleepMinutes(ctx),
   ]);
   const due = habitsDueToday(overview.active);
   const highlight = pickHabitMoodHighlight(
@@ -101,7 +106,12 @@ async function Assistant() {
           nextFocus={weekFocus.next}
           glance={glance}
         />
-        <MoodTodayCard day={ctx.todayIso} entry={today} />
+        <MoodTodayCard
+          day={ctx.todayIso}
+          entry={today}
+          sleep={sleep}
+          sleepDefault={sleepDefault}
+        />
         <HabitsTodayCard
           today={ctx.todayIso}
           habits={due.habits}

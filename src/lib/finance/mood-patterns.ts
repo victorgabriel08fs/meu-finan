@@ -63,7 +63,8 @@ export type MoodPatternsInput = {
 export type SpendingDirection = "more_on_low" | "more_on_high";
 export type MoodDirection = "higher" | "lower";
 
-type MoneyPatternData = {
+/** Shared with sleep-patterns.ts. */
+export type MoneyPatternData = {
   direction: SpendingDirection;
   /** Average per bad day (levels 1–2), rounded cents. */
   lowAverageCents: number;
@@ -75,7 +76,8 @@ type MoneyPatternData = {
   highDays: number;
 };
 
-type MoodPatternData = {
+/** Shared with sleep-patterns.ts. */
+export type MoodPatternData = {
   direction: MoodDirection;
   /** Average mood of the group (income days, weeks with income, the weekday). */
   withAverage: number;
@@ -191,13 +193,13 @@ function shift(day: string, count: number): string {
   return iso(addDays(parse(day), count));
 }
 
-type Thresholds = { ratio: number; diff: number };
+export type Thresholds = { ratio: number; diff: number };
 
 /**
  * Bad days against good days for one series of cents; null when any
- * threshold or the leave-one-out check fails.
+ * threshold or the leave-one-out check fails. Shared with sleep-patterns.ts.
  */
-function comparedMoney(
+export function comparedMoney(
   low: readonly number[],
   high: readonly number[],
   thresholds: Thresholds,
@@ -239,8 +241,11 @@ function confidence(multiple: number, smaller: number, minimum: number) {
   return Math.min(multiple, 10) * Math.min(1, smaller / (2 * minimum));
 }
 
-/** Mood of one group against the rest; null below the thresholds. */
-function comparedMood(
+/**
+ * Mood of one group against the rest; null below the thresholds. Shared with
+ * sleep-patterns.ts.
+ */
+export function comparedMood(
   group: readonly number[],
   rest: readonly number[],
   minDiff: number,
@@ -263,7 +268,7 @@ function comparedMood(
   };
 }
 
-function checkedCents(map: ReadonlyMap<string, number>, label: string) {
+export function checkedCents(map: ReadonlyMap<string, number>, label: string) {
   for (const [day, cents] of map) {
     assertCents(cents, `${label}[${day}]`);
     if (cents < 0) {
@@ -480,7 +485,9 @@ function mondayOf(day: string): string {
   return iso(addDays(date, -((dayOfWeek(date) + 6) % 7)));
 }
 
-function byScore<T extends { id: string; score: number }>(list: T[]): T[] {
+export function byScore<T extends { id: string; score: number }>(
+  list: T[],
+): T[] {
   return [...list].sort((a, b) =>
     b.score !== a.score
       ? b.score - a.score

@@ -37,6 +37,7 @@ import { DomainError } from "./errors";
 import { type HabitDone, habitsDoneOn } from "./habits";
 import { getMoodEntry, listMoodEntries, type MoodEntry } from "./mood";
 import { paidExpensesByDay } from "./reports";
+import { getSleepEntry, type SleepEntry } from "./sleep";
 
 export {
   JOURNAL_ANSWER_LONG,
@@ -72,6 +73,8 @@ export type JournalSearchHit = {
 
 export type JournalDayContext = {
   mood: MoodEntry | null;
+  /** The night that ended on the day. */
+  sleep: SleepEntry | null;
   habits: HabitDone[];
   spentCents: number;
   statementHref: string;
@@ -332,18 +335,20 @@ export async function journalHub(ctx: UserContext): Promise<JournalHub> {
   };
 }
 
-/** "Neste dia": the mood, the habits done and the paid spending of `day`. */
+/** "Neste dia": the mood, the sleep, the habits done and the paid spending of `day`. */
 export async function journalDayContext(
   ctx: UserContext,
   day: string,
 ): Promise<JournalDayContext> {
-  const [mood, habits, spent] = await Promise.all([
+  const [mood, sleep, habits, spent] = await Promise.all([
     getMoodEntry(ctx, day),
+    getSleepEntry(ctx, day),
     habitsDoneOn(ctx, day),
     paidExpensesByDay(ctx, day, day),
   ]);
   return {
     mood,
+    sleep,
     habits,
     spentCents: spent.get(day) ?? 0,
     statementHref: statementHref(

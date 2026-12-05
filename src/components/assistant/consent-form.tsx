@@ -115,9 +115,9 @@ export function ConsentForm({
         <p className="text-body text-fg-2">
           O Assistente guarda o que você registra sobre o seu dia para mostrar
           como você está e como isso se relaciona com os seus gastos. Algumas
-          dessas informações, como o humor e o diário, podem dizer respeito à
-          sua saúde. Por isso, a lei (LGPD, art. 11) pede a sua autorização
-          específica antes de começar.
+          dessas informações, como o humor, o sono e o diário, podem dizer
+          respeito à sua saúde. Por isso, a lei (LGPD, art. 11) pede a sua
+          autorização específica antes de começar.
         </p>
         {previousVersion ? (
           <p className="text-body text-fg-2">
@@ -171,9 +171,9 @@ export function ConsentForm({
                 aria-describedby={boxError ? BOX_ERROR_ID : undefined}
               />
               <span>
-                Autorizo o Prumo a guardar e usar meu humor, hábitos, metas
-                pessoais, diário e foco da semana só para me mostrar o
-                Assistente.
+                Autorizo o Prumo a guardar e usar meu humor, sono e energia,
+                hábitos, metas pessoais, diário e foco da semana só para me
+                mostrar o Assistente.
               </span>
             </label>
           </m.div>

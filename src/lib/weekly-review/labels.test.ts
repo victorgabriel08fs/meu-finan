@@ -7,6 +7,8 @@ import {
   focusQuestion,
   moodChangeLabel,
   moodDaysLabel,
+  sleepChangeLabel,
+  sleepNightsLabel,
   stepsDoneLabel,
   weekLeftLabel,
   weekRangeLabel,
@@ -85,5 +87,19 @@ describe("weekly review labels", () => {
     expect(focusQuestion("2026-12-07", TODAY)).toBe(
       "Qual é o seu foco para a próxima semana?",
     );
+  });
+});
+
+describe("sleep labels", () => {
+  it("counts the nights recorded", () => {
+    expect(sleepNightsLabel(0, 7)).toBe("Nenhuma noite registrada");
+    expect(sleepNightsLabel(1, 7)).toBe("1 de 7 noites registradas");
+    expect(sleepNightsLabel(5, 7)).toBe("5 de 7 noites registradas");
+  });
+
+  it("says the change from the week before", () => {
+    expect(sleepChangeLabel(40)).toBe("40 min a mais que na semana anterior");
+    expect(sleepChangeLabel(-70)).toBe("1h10 a menos que na semana anterior");
+    expect(sleepChangeLabel(14)).toBe("Igual à semana anterior");
   });
 });

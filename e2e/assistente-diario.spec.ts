@@ -143,6 +143,7 @@ test.describe("Ana, com a flag", () => {
     const context = page.getByRole("region", { name: "Neste dia" });
     await expect(context).toBeVisible();
     await expect(context.getByText("Sem humor registrado")).toHaveCount(0);
+    await expect(context.getByText(/de sono/)).toBeVisible();
     await expect(context.getByText("Beber água")).toBeVisible();
     await page.getByRole("link", { name: /^Próximo dia/ }).click();
     await expect(

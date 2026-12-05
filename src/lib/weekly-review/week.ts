@@ -17,6 +17,11 @@ export const WEEK_MOOD_MIN_DAYS = 3;
 export const WEEK_CHANGE_MIN = 0.1;
 /** Smallest change in the average mood (points) worth a highlight. */
 export const WEEK_MOOD_CHANGE_MIN = 0.3;
+/**
+ * Smallest change in the average sleep per night (minutes) worth a highlight;
+ * both weeks need WEEK_MOOD_MIN_DAYS nights.
+ */
+export const WEEK_SLEEP_CHANGE_MIN = 30;
 
 export type WeekRange = { start: string; end: string; days: string[] };
 

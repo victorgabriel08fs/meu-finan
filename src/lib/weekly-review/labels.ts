@@ -10,6 +10,7 @@ import {
   MOOD_LABELS,
   type MoodLevel,
 } from "@/lib/mood/levels";
+import { formatSleepDelta } from "@/lib/sleep/rules";
 import {
   currentWeekStart,
   elapsedDays,
@@ -51,6 +52,20 @@ export function weekLeftLabel(range: WeekRange, todayIso: string): string {
 export function moodDaysLabel(recorded: number, elapsed: number): string {
   if (recorded === 0) return "Nenhum dia registrado";
   return `${recorded} de ${plural(elapsed, "dia", "dias")}`;
+}
+
+/** "Nenhuma noite registrada", "1 de 7 noites registradas". */
+export function sleepNightsLabel(recorded: number, elapsed: number): string {
+  if (recorded === 0) return "Nenhuma noite registrada";
+  return `${recorded} de ${plural(elapsed, "noite registrada", "noites registradas")}`;
+}
+
+/** Change of the average sleep per night from the week before, in minutes. */
+export function sleepChangeLabel(deltaMinutes: number): string {
+  if (Math.abs(deltaMinutes) < 15) return "Igual à semana anterior";
+  return deltaMinutes < 0
+    ? `${formatSleepDelta(deltaMinutes)} a menos que na semana anterior`
+    : `${formatSleepDelta(deltaMinutes)} a mais que na semana anterior`;
 }
 
 /** "Nenhum dia", "1 dia", "4 dias". */

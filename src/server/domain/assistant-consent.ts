@@ -19,6 +19,7 @@ import {
   moodEntries,
   personalGoalSteps,
   personalGoals,
+  sleepEntries,
   weeklyFocus,
 } from "@/server/db/schema";
 import { DomainError } from "./errors";
@@ -75,6 +76,7 @@ export async function grantAssistantConsent(
 
 export type AssistantDataCounts = {
   moodDays: number;
+  sleepNights: number;
   habits: number;
   personalGoals: number;
   journalPages: number;
@@ -92,6 +94,11 @@ export async function assistantDataCounts(
         .select({ total: count() })
         .from(moodEntries)
         .where(eq(moodEntries.userId, userId)),
+    () =>
+      executor
+        .select({ total: count() })
+        .from(sleepEntries)
+        .where(eq(sleepEntries.userId, userId)),
     () =>
       executor
         .select({ total: count() })
@@ -121,11 +128,17 @@ export async function assistantDataCounts(
     rows = [];
     for (const query of queries) rows.push(await query());
   }
-  const [moodDays, habitCount, goalCount, journalPages, focusCount] = rows.map(
-    (row) => row[0]?.total ?? 0,
-  );
+  const [
+    moodDays,
+    sleepNights,
+    habitCount,
+    goalCount,
+    journalPages,
+    focusCount,
+  ] = rows.map((row) => row[0]?.total ?? 0);
   return {
     moodDays: moodDays ?? 0,
+    sleepNights: sleepNights ?? 0,
     habits: habitCount ?? 0,
     personalGoals: goalCount ?? 0,
     journalPages: journalPages ?? 0,
@@ -139,7 +152,8 @@ export function hasAssistantData(counts: AssistantDataCounts): boolean {
 }
 
 /**
- * Revokes the consent and erases the records of the Assistente: mood, habits
+ * Revokes the consent and erases the records of the Assistente: mood, sleep
+ * and energy, habits
  * (and their marks), personal goals (and their steps), the Diário, the
  * weekly focus, the Assistente's notices and their settings, children first
  * (no reliance on cascades). Finances, financial
@@ -172,6 +186,7 @@ export async function revokeAssistantConsent(
       .where(eq(personalGoalSteps.userId, userId));
     await tx.delete(personalGoals).where(eq(personalGoals.userId, userId));
     await tx.delete(moodEntries).where(eq(moodEntries.userId, userId));
+    await tx.delete(sleepEntries).where(eq(sleepEntries.userId, userId));
     await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
     await tx.delete(weeklyFocus).where(eq(weeklyFocus.userId, userId));
     await tx

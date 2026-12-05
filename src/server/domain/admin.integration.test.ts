@@ -866,6 +866,14 @@ describe("deleting an account", () => {
     await m.db
       .insert(s.moodEntries)
       .values({ userId: rui, day: "2026-10-01", level: 2, note: "cansado" });
+    // Sleep and energy of the Assistente (they go with the account).
+    await m.db.insert(s.sleepEntries).values({
+      userId: rui,
+      day: "2026-10-01",
+      sleepMinutes: 330,
+      sleepQuality: 2,
+      energy: 2,
+    });
     // The Assistente's consent (it goes with the account).
     await m.db.insert(s.assistantConsents).values({
       userId: rui,

@@ -1,8 +1,13 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Moon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { Money } from "@/components/money/money";
 import { MOOD_LABELS } from "@/lib/mood/levels";
+import {
+  ENERGY_LABELS,
+  formatSleepDuration,
+  SLEEP_QUALITY_PHRASES,
+} from "@/lib/sleep/rules";
 import type { JournalDayContext as DayContext } from "@/server/domain/journal";
 import { HabitIcon } from "./habit-icon";
 import { MOOD_ICONS } from "./mood-levels-ui";
@@ -10,13 +15,13 @@ import { MOOD_ICONS } from "./mood-levels-ui";
 const HABITS_SHOWN = 6;
 
 /**
- * "Neste dia" beside the editor, read only: the mood, the habits done and the
- * paid spending of the day. Compact above the editor on a phone (so the
+ * "Neste dia" beside the editor, read only: the mood, the sleep, the habits
+ * done and the paid spending of the day. Compact above the editor on a phone (so the
  * context comes before writing), a column beside it on a wide screen.
  */
 export function JournalDayContext({ context }: { context: DayContext }) {
   const titleId = useId();
-  const { mood, habits, spentCents } = context;
+  const { mood, sleep, habits, spentCents } = context;
   const MoodIcon = mood ? MOOD_ICONS[mood.level] : null;
   const shown = habits.slice(0, HABITS_SHOWN);
   const more = habits.length - shown.length;
@@ -47,6 +52,27 @@ export function JournalDayContext({ context }: { context: DayContext }) {
             </>
           ) : (
             <span className="text-fg-3">Sem humor registrado</span>
+          )}
+        </div>
+        <div className="flex min-w-0 items-start gap-2">
+          {sleep ? (
+            <>
+              <Moon
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-fg-2"
+              />
+              <div className="flex min-w-0 flex-col">
+                <span className="text-fg">
+                  {formatSleepDuration(sleep.minutes)} de sono ·{" "}
+                  {SLEEP_QUALITY_PHRASES[sleep.quality].toLowerCase()}
+                </span>
+                <span className="text-caption text-fg-2">
+                  Energia {ENERGY_LABELS[sleep.energy].toLowerCase()}
+                </span>
+              </div>
+            </>
+          ) : (
+            <span className="text-fg-3">Sem sono registrado</span>
           )}
         </div>
         {shown.length > 0 ? (

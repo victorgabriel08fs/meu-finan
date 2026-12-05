@@ -22,6 +22,7 @@ export * from "./rates";
 export * from "./recurrence";
 export * from "./settle";
 export * from "./shared-box";
+export * from "./sleep-patterns";
 export * from "./solve";
 export * from "./spendable";
 export * from "./spendable-by-account";

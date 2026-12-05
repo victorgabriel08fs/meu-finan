@@ -76,7 +76,14 @@ test.describe("Ana, com a flag", () => {
     await expect(
       page.getByText(CURRENT_FOCUS).filter({ visible: true }).first(),
     ).toBeVisible();
-    for (const name of ["Gastos", "Humor", "Hábitos", "Metas", "Diário"]) {
+    for (const name of [
+      "Gastos",
+      "Humor",
+      "Sono e energia",
+      "Hábitos",
+      "Metas",
+      "Diário",
+    ]) {
       await expect(page.getByRole("region", { name })).toBeVisible();
     }
     await expect(

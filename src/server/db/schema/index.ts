@@ -17,6 +17,7 @@ export * from "./planning";
 export * from "./relations";
 export * from "./settings";
 export * from "./sharing";
+export * from "./sleep";
 export * from "./system";
 export * from "./tips";
 export * from "./transactions";

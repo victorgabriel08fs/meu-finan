@@ -211,6 +211,13 @@
       "when": 1796487183444,
       "tag": "0029_assistente_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796499358686,
+      "tag": "0030_assistente_sono",
+      "breakpoints": true
     }
   ]
 }

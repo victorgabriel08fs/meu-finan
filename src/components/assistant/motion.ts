@@ -200,3 +200,11 @@ export const REVOKE_COUNT_STAGGER_MS = 60;
 export function nudgeKeyframes(px: number): number[] {
   return [0, -px, px, -px, px, -px, px, 0];
 }
+
+/** Início's check-in: the next step slides in from the right as thanks leave. */
+export const CHECK_IN_STEP_MS = 280;
+export const CHECK_IN_STEP_SLIDE_PX = 16;
+/** The sleep stepper's number rolls in the direction of the change. */
+export const STEPPER_TICK_MS = COUNTER_TICK_MS;
+/** Bars of the week's sleep grow from the bottom, as "Dia a dia". */
+export const SLEEP_BAR_GROW_MS = STRIP_BAR_GROW_MS;

@@ -9,6 +9,7 @@ import { WeekHabitsCard } from "@/components/assistant/week-habits-card";
 import { WeekHighlights } from "@/components/assistant/week-highlights";
 import { WeekJournalCard } from "@/components/assistant/week-journal-card";
 import { WeekMoodCard } from "@/components/assistant/week-mood-card";
+import { WeekSleepCard } from "@/components/assistant/week-sleep-card";
 import { WeekSpendingCard } from "@/components/assistant/week-spending-card";
 import { WeekStrip } from "@/components/assistant/week-strip";
 import { WeekSwitcher } from "@/components/assistant/week-switcher";
@@ -94,7 +95,7 @@ async function Week({
         {review.isEmpty ? (
           <EmptyState
             title="Nada registrado nesta semana."
-            description="Humor, hábitos, metas e gastos aparecem aqui conforme você registra."
+            description="Humor, sono, hábitos, metas e gastos aparecem aqui conforme você registra."
           />
         ) : (
           <>
@@ -110,6 +111,12 @@ async function Week({
                 mood={review.mood.week}
                 previous={review.mood.previous}
                 phase={review.phase}
+              />
+              <WeekSleepCard
+                sleep={review.sleep.week}
+                previous={review.sleep.previous}
+                phase={review.phase}
+                days={review.range.days}
               />
               <WeekHabitsCard habits={review.habits} />
               <div className="flex flex-col gap-4">
@@ -155,6 +162,7 @@ function WeekSkeleton() {
       <Skeleton className="h-24 rounded-card" />
       <Skeleton className="h-36 rounded-card" />
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Skeleton className="h-56 rounded-card" />
         <Skeleton className="h-56 rounded-card" />
         <Skeleton className="h-56 rounded-card" />
         <Skeleton className="h-56 rounded-card" />

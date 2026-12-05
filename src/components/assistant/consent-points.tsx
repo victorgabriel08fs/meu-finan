@@ -9,6 +9,7 @@ import {
   ListChecks,
   Lock,
   type LucideIcon,
+  Moon,
   Server,
   Smile,
   Target,
@@ -32,6 +33,10 @@ const GROUPS: { title: string; points: Point[] }[] = [
     title: "O que fica guardado",
     points: [
       { icon: Smile, text: "O humor de cada dia e as anotações dele" },
+      {
+        icon: Moon,
+        text: "As horas e a qualidade do sono e a energia de cada dia",
+      },
       {
         icon: ListChecks,
         text: "Seus hábitos e os dias em que você os cumpriu",
