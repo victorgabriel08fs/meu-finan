@@ -65,6 +65,7 @@ import {
   personalGoals,
   session,
   shareMembers,
+  sleepEntries,
   transactions,
   user,
   userSettings,
@@ -750,6 +751,7 @@ async function main(): Promise<void> {
     journalHour: 21,
   });
   await seedMood(ctx);
+  await seedSleep(ctx);
   await seedHabits(ctx);
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
   await seedJournal(ctx);
@@ -1008,6 +1010,47 @@ async function seedMood(ctx: Awaited<ReturnType<typeof getUserContext>>) {
     });
   }
   await db.insert(moodEntries).values(rows);
+}
+
+/**
+ * Sleep and energy of the Assistente for Ana, none for today (so the Início
+ * asks about the night): about 60 of the last 75 nights, shaped with the
+ * moods and the ledger above so the patterns have something to show. Short
+ * nights (5h–5h30, slept badly, low energy) on the restaurant days (4, 11, 18
+ * and 25) and the day before them; long ones (7h30–8h, slept well, high
+ * energy) on the good days; the rest 6h30–7h, so-so.
+ */
+async function seedSleep(ctx: Awaited<ReturnType<typeof getUserContext>>) {
+  const good = new Set([1, 2, 3, 7, 8, 9, 28, 29, 30]);
+  const short = new Set([3, 4, 10, 11, 17, 18, 24, 25]);
+  const rows = [];
+  for (let offset = 1; offset <= 75; offset++) {
+    const date = addDays(ctx.today, -offset);
+    const isGood = good.has(date.day);
+    const isShort = short.has(date.day) && !isGood;
+    if (!isGood && !isShort && offset % 5 === 2) continue;
+    const [sleepMinutes, sleepQuality, energy] = isShort
+      ? [
+          offset % 2 === 0 ? 300 : 330,
+          offset % 3 === 0 ? 1 : 2,
+          1 + (offset % 2),
+        ]
+      : isGood
+        ? [
+            offset % 2 === 0 ? 480 : 450,
+            4 + (offset % 2),
+            4 + ((offset + 1) % 2),
+          ]
+        : [offset % 3 === 0 ? 420 : 390, 3, 3];
+    rows.push({
+      userId: ctx.userId,
+      day: iso(date),
+      sleepMinutes,
+      sleepQuality,
+      energy,
+    });
+  }
+  await db.insert(sleepEntries).values(rows);
 }
 
 /**

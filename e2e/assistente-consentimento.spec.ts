@@ -60,6 +60,11 @@ async function expectGate(page: Page) {
   await expect(
     page.getByRole("heading", { level: 2, name: "Antes de começar" }),
   ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page
+      .getByText("As horas e a qualidade do sono e a energia de cada dia")
+      .first(),
+  ).toBeVisible();
 }
 
 /** Ticks the box and authorizes; waits for the Resumo. */
@@ -111,6 +116,9 @@ test.describe("Rafa, com a flag e sem autorização", () => {
     await rafa.waitForLoadState("networkidle");
     await expect(
       rafa.getByRole("region", { name: "Como você está hoje?" }),
+    ).toHaveCount(0);
+    await expect(
+      rafa.getByRole("region", { name: "Como foi a noite?" }),
     ).toHaveCount(0);
     await expect(
       rafa.getByRole("region", { name: "Hábitos de hoje" }),
@@ -274,6 +282,7 @@ test.describe("Ana, que autorizou", () => {
     const row = (label: string) =>
       kept.getByRole("listitem").filter({ hasText: label });
     await expect(row("Humor")).toContainText(/\d+ dias?/);
+    await expect(row("Sono e energia")).toContainText(/\d+ noites?/);
     await expect(row("Hábitos")).toContainText(/\d+ hábitos?/);
     await expect(row("Metas pessoais")).toContainText(/\d+ metas? pessoais?/);
     await expect(row("Diário")).toContainText(/\d+ páginas?/);

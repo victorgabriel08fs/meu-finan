@@ -42,6 +42,14 @@ test.describe("Ana, com a flag", () => {
         });
       }).toPass({ timeout: 20_000 });
       await expect(card).toBeHidden({ timeout: 10_000 });
+      // The demo has no night for today: the same card asks about it next.
+      await expect(
+        page.getByRole("region", { name: "Como foi a noite?" }),
+      ).toBeVisible({ timeout: 10_000 });
+      // The mood went inert: the night's title takes the focus.
+      await expect(
+        page.getByRole("heading", { name: "Como foi a noite?" }),
+      ).toBeFocused();
     } else {
       // Before 14h the Início does not ask; the Assistente takes it.
       await page.waitForLoadState("networkidle");
