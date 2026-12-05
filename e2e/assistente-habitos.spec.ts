@@ -26,11 +26,14 @@ test.describe("Ana, com a flag", () => {
     ).toBeVisible({ timeout: 30_000 });
     const quick = page.getByRole("checkbox", { name: "Treinar", exact: true });
     await expect(quick).toHaveAttribute("aria-checked", "false");
+    // When "Treinar" is the last one pending (e.g. on weekends), the card
+    // swaps to "Tudo feito hoje." and the checkbox leaves the page.
+    const allDone = page.getByText("Tudo feito hoje.");
     await expect(async () => {
       await quick.click();
-      await expect(quick).toHaveAttribute("aria-checked", "true", {
-        timeout: 3_000,
-      });
+      await expect(
+        quick.and(page.locator('[aria-checked="true"]')).or(allDone),
+      ).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 20_000 });
 
     // The list shows it done; unmark there to leave the demo as it was.
