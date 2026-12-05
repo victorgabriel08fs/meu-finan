@@ -12,10 +12,9 @@ import {
   isJournalPromptId,
   JOURNAL_PAST_LIMIT_DAYS,
 } from "@/lib/journal/rules";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { getJournalEntry, journalDayContext } from "@/server/domain/journal";
-import { isFlagEnabled } from "@/server/flags";
 
 // Static, without even the date: the title reaches the browser's history and
 // third-party analytics.
@@ -60,8 +59,7 @@ async function JournalDay({
   params: PageProps<"/assistente/diario/[dia]">["params"];
   searchParams: PageProps<"/assistente/diario/[dia]">["searchParams"];
 }) {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const [{ dia }, { pergunta }] = await Promise.all([params, searchParams]);
   const day = validDay(dia);
   const ctx = await getUserContext(user.id);

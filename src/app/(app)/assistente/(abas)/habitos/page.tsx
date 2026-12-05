@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { HabitsList } from "@/components/assistant/habits-list";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { habitsOverview } from "@/server/domain/habits";
-import { isFlagEnabled } from "@/server/flags";
 
 export const metadata: Metadata = { title: "Hábitos" };
 
@@ -25,8 +23,7 @@ export default function HabitosPage() {
 }
 
 async function Habits() {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
   const overview = await habitsOverview(ctx);
   return (

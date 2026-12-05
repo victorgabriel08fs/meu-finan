@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PersonalGoalsList } from "@/components/assistant/personal-goals-list";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { listGoalOptions } from "@/server/domain/goals";
 import { personalGoalsOverview } from "@/server/domain/personal-goals";
-import { isFlagEnabled } from "@/server/flags";
 
 export const metadata: Metadata = { title: "Metas pessoais" };
 
@@ -27,8 +25,7 @@ export default function MetasPage() {
 }
 
 async function Goals() {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
   const [overview, financialOptions] = await Promise.all([
     personalGoalsOverview(ctx),

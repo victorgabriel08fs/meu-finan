@@ -5,11 +5,10 @@ import { z } from "zod";
 import { FinancialGoalLinkCard } from "@/components/assistant/financial-goal-link-card";
 import { PersonalGoalDetailView } from "@/components/assistant/personal-goal-detail";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { requireUser } from "@/server/dal";
+import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { listGoalOptions } from "@/server/domain/goals";
 import { personalGoalDetail } from "@/server/domain/personal-goals";
-import { isFlagEnabled } from "@/server/flags";
 
 // Static: the goal's name is sensitive and the title reaches the browser's
 // history and third-party analytics ("Meta" is the financial goal's).
@@ -37,8 +36,7 @@ async function Goal({
 }: {
   params: PageProps<"/assistente/metas/[id]">["params"];
 }) {
-  const user = await requireUser();
-  if (!(await isFlagEnabled("assistente_pessoal", user.id))) notFound();
+  const user = await requireAssistant();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const ctx = await getUserContext(user.id);
