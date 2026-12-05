@@ -169,7 +169,9 @@ function ConfirmContent({
             ))}
           </ul>
         ) : null}
-        <p className="text-body text-fg-2">Suas finanças não mudam.</p>
+        <p className="text-body text-fg-2">
+          Suas finanças não mudam, e os avisos do Assistente param.
+        </p>
         <div className="flex flex-col items-start">
           <Button
             variant="secondary"

@@ -336,8 +336,18 @@ describe("exporting all of one's data", () => {
       focus: "Dormir cedo",
     });
     try {
+      expect((await exportOf(ANA.id)).assistant?.reminders).toBeNull();
+      await m.db
+        .insert(s.assistantReminders)
+        .values({ userId: ANA.id, journal: true, journalHour: 22 });
       const data = await exportOf(ANA.id);
       const assistant = data.assistant;
+      expect(assistant?.reminders).toEqual({
+        weeklyReview: true,
+        mood: { on: false, hour: 14 },
+        habits: { on: false, hour: 20 },
+        journal: { on: true, hour: 22 },
+      });
       expect(assistant?.consent).toMatchObject({
         version: "2026-12-05",
         revokedAt: null,
@@ -387,11 +397,13 @@ describe("exporting all of one's data", () => {
         unzipSync(bytes)["LEIA-ME.txt"] ?? new Uint8Array(),
       );
       expect(readme).toContain("“assistant”");
+      expect(readme).toContain("os avisos que você ligou");
     } finally {
       await m.db
         .delete(s.assistantConsents)
         .where(eq(s.assistantConsents.userId, ANA.id));
       for (const table of [
+        s.assistantReminders,
         s.habitChecks,
         s.habits,
         s.personalGoalSteps,

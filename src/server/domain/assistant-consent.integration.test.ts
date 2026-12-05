@@ -121,6 +121,8 @@ beforeEach(async () => {
   const s = m.schema;
   await m.db.delete(s.assistantConsents);
   for (const table of [
+    s.assistantReminders,
+    s.notifications,
     s.habitChecks,
     s.habits,
     s.personalGoalSteps,
@@ -245,5 +247,58 @@ describe("counting and revoking", () => {
     expect(result.deleted).toEqual(ONE_EACH);
     expect(await m.consent.getAssistantConsent("ana")).toBeNull();
     expect(await m.consent.assistantDataCounts("ana")).toEqual(NONE);
+  });
+
+  it("erases the person's notices of the Assistente and their settings, nothing else", async () => {
+    const s = m.schema;
+    const notice = (
+      userId: string,
+      type: "assistant_mood" | "weekly_summary",
+    ) => ({
+      userId,
+      type,
+      dedupeKey: `${type}:2026-12-05`,
+      payload: {
+        type,
+        date: "2026-12-05",
+        title: "Título",
+        body: "Corpo",
+        url: "/inicio",
+        amounts: false as const,
+      },
+    });
+    for (const userId of ["ana", "bruno"]) {
+      await m.db
+        .insert(s.assistantReminders)
+        .values({ userId, mood: true, moodHour: 20 });
+      await m.db
+        .insert(s.notifications)
+        .values([
+          notice(userId, "assistant_mood"),
+          notice(userId, "weekly_summary"),
+        ]);
+    }
+    await m.consent.revokeAssistantConsent("ana");
+    const typesOf = async (userId: string) =>
+      (
+        await m.db
+          .select({ type: s.notifications.type })
+          .from(s.notifications)
+          .where(eq(s.notifications.userId, userId))
+      )
+        .map((row) => row.type)
+        .sort();
+    const settingsOf = async (userId: string) =>
+      m.db
+        .select({ userId: s.assistantReminders.userId })
+        .from(s.assistantReminders)
+        .where(eq(s.assistantReminders.userId, userId));
+    expect(await typesOf("ana")).toEqual(["weekly_summary"]);
+    expect(await settingsOf("ana")).toEqual([]);
+    expect(await typesOf("bruno")).toEqual([
+      "assistant_mood",
+      "weekly_summary",
+    ]);
+    expect(await settingsOf("bruno")).toHaveLength(1);
   });
 });

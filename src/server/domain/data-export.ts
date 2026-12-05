@@ -18,11 +18,13 @@ import {
 import { buildDataArchive, dataArchiveName } from "@/lib/export/archive";
 import { dataReadme } from "@/lib/export/readme";
 import { transactionsCsv } from "@/lib/import/export";
+import { resolveAssistantReminderSettings } from "@/lib/notifications/assistant";
 import { db, type Transaction } from "@/server/db/client";
 import {
   account,
   accountYield,
   assistantConsents,
+  assistantReminders,
   auditLog,
   balanceSnapshots,
   budgets,
@@ -96,6 +98,7 @@ export const EXPORTED_USER_TABLES = [
   "push_subscriptions",
   "account",
   "assistant_consents",
+  "assistant_reminders",
   "mood_entries",
   "habits",
   "habit_checks",
@@ -612,7 +615,8 @@ function groupHeader(row: {
  * The Assistente (flag `assistente_pessoal`): the consent row, when there is
  * one (the record of what was consented and when, revoked or not), and every
  * record of the area the person still has, with or without a consent
- * (portability, LGPD art. 18, V). Null when there is neither. Children are
+ * (portability, LGPD art. 18, V), with the notices they chose (null when
+ * they never changed them). Null when there is neither. Children are
  * read apart and grouped here (no subquery); no user_id nor the Diário's
  * revision.
  */
@@ -687,6 +691,18 @@ async function readAssistant(tx: Transaction, userId: string) {
     .from(weeklyFocus)
     .where(eq(weeklyFocus.userId, userId))
     .orderBy(weeklyFocus.weekStart);
+  const [reminders] = await tx
+    .select({
+      weeklyReview: assistantReminders.weeklyReview,
+      mood: assistantReminders.mood,
+      moodHour: assistantReminders.moodHour,
+      habits: assistantReminders.habits,
+      habitsHour: assistantReminders.habitsHour,
+      journal: assistantReminders.journal,
+      journalHour: assistantReminders.journalHour,
+    })
+    .from(assistantReminders)
+    .where(eq(assistantReminders.userId, userId));
 
   const empty =
     moods.length === 0 &&
@@ -708,6 +724,7 @@ async function readAssistant(tx: Transaction, userId: string) {
     })),
     journal,
     weeklyFocus: focus,
+    reminders: reminders ? resolveAssistantReminderSettings(reminders) : null,
   };
 }
 
