@@ -1230,10 +1230,11 @@ async function seedHabits(ctx: Awaited<ReturnType<typeof getUserContext>>) {
   const weekMarks = new Map<number, number>();
   for (let offset = 0; offset <= 40; offset++) {
     const date = addDays(ctx.today, -offset);
-    // About 6 of every 7 days, today included; the days of this week before
-    // today stay open, so the weekly review has no "habits_most" highlight
-    // and leaves a place for the late nights of seedImpulse.
-    if (offset % 7 !== 3 && (offset === 0 || offset > mondayOffset)) {
+    // About 6 of every 7 days, today and yesterday included (the Diário's
+    // context shows it); the other days of this week stay open, so the weekly
+    // review has no "habits_most" highlight and leaves a place for the late
+    // nights of seedImpulse.
+    if (offset % 7 !== 3 && (offset <= 1 || offset > mondayOffset)) {
       mark("Beber água", offset);
     }
     // Treinar: up to 3 good days a week; at most 1 so far this week.
