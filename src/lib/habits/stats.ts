@@ -86,9 +86,67 @@ function daysFrom(monday: string, start: string): number {
 
 type Week = { from: string; done: number; target: number };
 
+export type HabitWeekDay = {
+  day: string;
+  /** Planned by the frequency, from the start on (every day for "N vezes"). */
+  scheduled: boolean;
+  done: boolean;
+};
+
+export type HabitWeek = {
+  from: string;
+  to: string;
+  done: number;
+  target: number;
+  days: HabitWeekDay[];
+};
+
 /** Each day of [from, to] in order. */
 function eachDay(from: string, to: string, visit: (day: string) => void) {
   for (let day = from; day <= to; day = shift(day, 1)) visit(day);
+}
+
+/**
+ * The week starting `monday` of a habit whose marks up to today are `done`
+ * and whose start is `start`: done and target by the rules above, and each
+ * day. Days after today count in the target, as the current week does.
+ */
+function weekOfHabit(
+  frequency: HabitFrequency,
+  start: string,
+  done: ReadonlySet<string>,
+  monday: string,
+): HabitWeek {
+  const sunday = shift(monday, 6);
+  const planned = (day: string) => day >= start && isScheduled(frequency, day);
+  const days: HabitWeekDay[] = [];
+  let count = 0;
+  let target = 0;
+  eachDay(monday, sunday, (day) => {
+    const scheduled = planned(day);
+    const isDone = done.has(day);
+    days.push({ day, scheduled, done: isDone });
+    if (frequency.kind === "weekly") {
+      if (isDone) count += 1;
+      return;
+    }
+    if (!scheduled) return;
+    target += 1;
+    if (isDone) count += 1;
+  });
+  if (frequency.kind === "weekly") {
+    target = Math.min(frequency.times, daysFrom(monday, start));
+  }
+  return { from: monday, to: sunday, done: count, target, days };
+}
+
+/** Any week of a habit (Monday `monday`), by the same rules as `habitStats`. */
+export function habitWeek(input: HabitStatsInput & { monday: string }) {
+  const start = effectiveStartOf(input.startsOn, input.checks, input.today);
+  const done = new Set(
+    input.checks.filter((d) => d >= start && d <= input.today),
+  );
+  return weekOfHabit(input.frequency, start, done, input.monday);
 }
 
 export function habitStats(input: HabitStatsInput): HabitStats {
@@ -97,28 +155,8 @@ export function habitStats(input: HabitStatsInput): HabitStats {
   const done = new Set(input.checks.filter((d) => d >= start && d <= today));
   const planned = (day: string) => day >= start && isScheduled(frequency, day);
 
-  const weekOf = (monday: string): Week => {
-    const sunday = shift(monday, 6);
-    if (frequency.kind === "weekly") {
-      let count = 0;
-      eachDay(monday, sunday, (day) => {
-        if (done.has(day)) count += 1;
-      });
-      return {
-        from: monday,
-        done: count,
-        target: Math.min(frequency.times, daysFrom(monday, start)),
-      };
-    }
-    let count = 0;
-    let target = 0;
-    eachDay(monday, sunday, (day) => {
-      if (!planned(day)) return;
-      target += 1;
-      if (done.has(day)) count += 1;
-    });
-    return { from: monday, done: count, target };
-  };
+  const weekOf = (monday: string): Week =>
+    weekOfHabit(frequency, start, done, monday);
 
   const thisMonday = weekStartOf(today);
   const current = weekOf(thisMonday);

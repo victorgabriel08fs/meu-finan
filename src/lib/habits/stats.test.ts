@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, iso, parse } from "@/lib/finance/dates";
 import type { HabitFrequency } from "./rules";
-import { habitCalendar, habitStats } from "./stats";
+import { habitCalendar, habitStats, habitWeek } from "./stats";
 
 // Wednesday, 14 Oct 2026; the week runs from Monday the 12th.
 const TODAY = "2026-10-14";
@@ -253,5 +253,67 @@ describe("habitCalendar", () => {
       editable: true,
     });
     expect(weeks[3][0]).toMatchObject({ scheduled: false, editable: false });
+  });
+});
+
+describe("habitWeek", () => {
+  const week = (
+    frequency: HabitFrequency,
+    checks: string[],
+    monday: string,
+    startsOn = day(-60),
+  ) => habitWeek({ frequency, startsOn, checks, today: TODAY, monday });
+
+  it("counts a past week", () => {
+    const result = week(workdays, [day(-9), day(-8), day(-5)], day(-9));
+    expect(result).toMatchObject({ from: day(-9), to: day(-3) });
+    expect(result.done).toBe(3);
+    expect(result.target).toBe(5);
+    expect(result.days.map((d) => d.scheduled)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("has no target before the creation", () => {
+    expect(week(daily, [], day(-16), day(-2)).target).toBe(0);
+  });
+
+  it("makes the first week of N times proportional", () => {
+    // Created on Saturday the 10th: two days of that week left.
+    expect(week(thrice, [], day(-9), day(-4)).target).toBe(2);
+  });
+
+  it("equals the current week of habitStats (property)", () => {
+    const frequency = fc.constantFrom(daily, workdays, thrice);
+    const checks = fc.array(fc.integer({ min: -40, max: 0 }).map(day));
+    fc.assert(
+      fc.property(
+        frequency,
+        checks,
+        fc.integer({ min: -40, max: 0 }),
+        (f, c, start) => {
+          const startsOn = day(start);
+          const current = habitStats({
+            frequency: f,
+            startsOn,
+            checks: c,
+            today: TODAY,
+          }).week;
+          const result = week(f, c, current.from, startsOn);
+          expect({
+            from: result.from,
+            to: result.to,
+            done: result.done,
+            target: result.target,
+          }).toEqual(current);
+        },
+      ),
+    );
   });
 });
