@@ -1,5 +1,6 @@
 // Weekly review of the Assistente (flag `assistente_pessoal`): how the week
-// went (spending against its share of the budgets, mood, sleep, habits, goals, the
+// went (spending against its share of the budgets, mood, sleep, nights with
+// small expenses late at night, habits, goals, the
 // days of the Diário, never its text) and the focus the person picks for a
 // week, keyed by (ctx.userId, week_start). The only value from the client is
 // the week. Sensitive: never log the focus.
@@ -45,6 +46,7 @@ import { budgetsForMonths } from "./budgets";
 import { periodMonthOf, type UserContext } from "./context";
 import { DomainError } from "./errors";
 import { type HabitWeekProgress, habitsWeekProgress } from "./habits";
+import { impulseWeekNights } from "./impulse";
 import { journalDaysBetween } from "./journal";
 import { listMoodEntries } from "./mood";
 import {
@@ -198,6 +200,7 @@ export async function weeklyReview(
     journalDays,
     focus,
     all,
+    lateNights,
   ] = await Promise.all([
     paidExpensesByCategoryDay(ctx, previous.start, range.end),
     budgetsForMonths(ctx, [...periods.keys()]),
@@ -215,6 +218,7 @@ export async function weeklyReview(
     journalDaysBetween(ctx, range.start, range.end),
     getWeeklyFocus(ctx, [range.start, next.start]),
     listPersonalGoals(ctx),
+    impulseWeekNights(ctx, range, previous),
   ]);
 
   const spending = weekBudget({
@@ -256,6 +260,8 @@ export async function weeklyReview(
     previousMood: mood.previous,
     sleep: sleep.week,
     previousSleep: sleep.previous,
+    lateNights: lateNights.week,
+    previousLateNights: lateNights.previous,
     goalsCompleted: goals.completed,
     stepsDone: goals.steps.length,
     journalDays: journalDays.length,
