@@ -208,3 +208,8 @@ export const CHECK_IN_STEP_SLIDE_PX = 16;
 export const STEPPER_TICK_MS = COUNTER_TICK_MS;
 /** Bars of the week's sleep grow from the bottom, as "Dia a dia". */
 export const SLEEP_BAR_GROW_MS = STRIP_BAR_GROW_MS;
+
+/** "Foi impulso" / "Não foi": the pill slides on the selection spring. */
+export const MARK_PILL = SELECTION_SPRING;
+/** A row marked "Não foi" dims. */
+export const MARK_DIM_MS = 200;
