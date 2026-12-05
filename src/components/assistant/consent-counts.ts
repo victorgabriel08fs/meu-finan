@@ -4,6 +4,7 @@
 export type AssistantCounts = {
   moodDays: number;
   sleepNights: number;
+  impulseMarks: number;
   habits: number;
   personalGoals: number;
   journalPages: number;
@@ -36,6 +37,17 @@ export function assistantCountRows(
       label: "Sono e energia",
       value: counts.sleepNights,
       text: counted(counts.sleepNights, "noite", "noites", "Nenhuma noite"),
+    },
+    {
+      key: "impulseMarks",
+      label: "Gastos marcados",
+      value: counts.impulseMarks,
+      text: counted(
+        counts.impulseMarks,
+        "marcação",
+        "marcações",
+        "Nenhuma marcação",
+      ),
     },
     {
       key: "habits",
@@ -73,6 +85,7 @@ export function assistantCountRows(
 export const NO_ASSISTANT_COUNTS: AssistantCounts = {
   moodDays: 0,
   sleepNights: 0,
+  impulseMarks: 0,
   habits: 0,
   personalGoals: 0,
   journalPages: 0,

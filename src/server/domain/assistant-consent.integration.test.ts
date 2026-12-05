@@ -19,6 +19,7 @@ type Modules = {
 };
 let m: Modules;
 let anaGoalId = "";
+let createAccount: typeof import("./accounts")["createAccount"];
 
 beforeAll(async () => {
   const { migrate } = await import("drizzle-orm/pglite/migrator");
@@ -43,6 +44,7 @@ beforeAll(async () => {
     .returning({ id: schema.goals.id });
   anaGoalId = goal?.id ?? "";
   m = { db: client.db, schema, consent: await import("./assistant-consent") };
+  ({ createAccount } = await import("./accounts"));
 }, 120_000);
 
 /** One record of each kind of the Assistente for `userId`. */
@@ -92,6 +94,25 @@ async function seed(userId: string, financialGoalId: string | null = null) {
   await m.db
     .insert(s.weeklyFocus)
     .values({ userId, weekStart: "2026-09-28", focus: "Descansar" });
+  const accountId = await createAccount(userId, {
+    name: "Conta",
+    type: "checking",
+    initialBalanceCents: 0,
+  });
+  const [expense] = await m.db
+    .insert(s.transactions)
+    .values({
+      userId,
+      accountId,
+      kind: "expense",
+      amountCents: -2_500,
+      description: "Lanche",
+      occurredOn: "2026-10-01",
+    })
+    .returning({ id: s.transactions.id });
+  await m.db
+    .insert(s.impulseMarks)
+    .values({ userId, transactionId: expense?.id ?? "", impulse: true });
 }
 
 async function rowsOf(
@@ -112,6 +133,7 @@ async function rowsOf(
 const ONE_EACH = {
   moodDays: 1,
   sleepNights: 1,
+  impulseMarks: 1,
   habits: 1,
   personalGoals: 1,
   journalPages: 1,
@@ -120,6 +142,7 @@ const ONE_EACH = {
 const NONE = {
   moodDays: 0,
   sleepNights: 0,
+  impulseMarks: 0,
   habits: 0,
   personalGoals: 0,
   journalPages: 0,
@@ -138,6 +161,7 @@ beforeEach(async () => {
     s.personalGoals,
     s.moodEntries,
     s.sleepEntries,
+    s.impulseMarks,
     s.journalEntries,
     s.weeklyFocus,
   ]) {

@@ -6,6 +6,7 @@ describe("assistantCountRows", () => {
     const rows = assistantCountRows({
       moodDays: 32,
       sleepNights: 1,
+      impulseMarks: 2,
       habits: 4,
       personalGoals: 1,
       journalPages: 1,
@@ -14,6 +15,7 @@ describe("assistantCountRows", () => {
     expect(rows.map((row) => [row.label, row.text])).toEqual([
       ["Humor", "32 dias"],
       ["Sono e energia", "1 noite"],
+      ["Gastos marcados", "2 marcações"],
       ["Hábitos", "4 hábitos"],
       ["Metas pessoais", "1 meta pessoal"],
       ["Diário", "1 página"],
@@ -27,6 +29,7 @@ describe("assistantCountRows", () => {
     ).toEqual([
       "Nenhum",
       "Nenhuma noite",
+      "Nenhuma marcação",
       "Nenhum",
       "Nenhuma",
       "Nenhuma página",

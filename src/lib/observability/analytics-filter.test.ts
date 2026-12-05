@@ -12,6 +12,9 @@ describe("filterAnalyticsEvent", () => {
       filterAnalyticsEvent(event("https://app.test/assistente/humor?x=1")),
     ).toBeNull();
     expect(
+      filterAnalyticsEvent(event("https://app.test/assistente/gatilhos")),
+    ).toBeNull();
+    expect(
       filterAnalyticsEvent(
         event(
           "https://app.test/assistente/habitos/0b3f6c1e-8d2a-4c57-9a41-5e7d2f9b1c33",

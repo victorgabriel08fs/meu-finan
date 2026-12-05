@@ -295,6 +295,20 @@ describe("sensitive keys", () => {
     expect(out.tags).toMatchObject({ route: "/a" });
   });
 
+  it("removes the impulse marks", () => {
+    const out = scrubEvent({
+      tags: {
+        impulse: "x",
+        impulseMarks: "x",
+        gatilho: "x",
+        marcacao: "x",
+        route: "/a",
+      },
+    });
+    expect(Object.values(out.tags ?? {}).filter((v) => v === "x")).toEqual([]);
+    expect(out.tags).toMatchObject({ route: "/a" });
+  });
+
   it("cuts the params of a weekly focus check violation", () => {
     const out = scrubText(
       'Failed query: insert into "weekly_focus" ... violates check constraint "weekly_focus_focus_check" params: user,2026-11-30,Foco secreto da semana',
