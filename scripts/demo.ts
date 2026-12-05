@@ -57,6 +57,7 @@ import {
   goals,
   habitChecks,
   habits,
+  impulseMarks,
   journalEntries,
   marketRates,
   moodEntries,
@@ -122,6 +123,11 @@ const LIA_PASSWORD = "meu-finan-lia";
 // first visit (e2e/assistente-consentimento.spec.ts).
 const RAFA_EMAIL = "rafa@meu-finan.local";
 const RAFA_PASSWORD = "meu-finan-rafa";
+// The Assistente's flag and a consent to the text of 2026-12-06 (before the
+// marks of "Quando você gasta"): the screen of the changed authorization
+// (e2e/assistente-gatilhos.spec.ts). No finances.
+const TEO_EMAIL = "teo@meu-finan.local";
+const TEO_PASSWORD = "meu-finan-teo";
 
 /** Creates .env.local with fresh local secrets the first time. */
 function ensureEnvFile(): boolean {
@@ -752,6 +758,10 @@ async function main(): Promise<void> {
   });
   await seedMood(ctx);
   await seedSleep(ctx);
+  await seedImpulse(ctx, {
+    accounts: [card, checking],
+    categoryId: cat("Restaurantes"),
+  });
   await seedHabits(ctx);
   await seedPersonalGoals(ctx, { courseGoalId: courseGoal.id });
   await seedJournal(ctx);
@@ -793,6 +803,11 @@ async function main(): Promise<void> {
   );
   console.log(`    E-mail: ${RAFA_EMAIL}`);
   console.log(`    Senha:  ${RAFA_PASSWORD}`);
+  console.log(
+    "  Teo · usuário comum com o Assistente e a autorização de um texto anterior",
+  );
+  console.log(`    E-mail: ${TEO_EMAIL}`);
+  console.log(`    Senha:  ${TEO_PASSWORD}`);
   console.log("  Carla · convite pendente (vale 72 horas, uma vez só)");
   console.log(`    ${inviteUrl}`);
   if (created) {
@@ -1054,6 +1069,86 @@ async function seedSleep(ctx: Awaited<ReturnType<typeof getUserContext>>) {
 }
 
 /**
+ * Small expenses late at night for Ana's "Quando você gasta": entered one by
+ * one at night (their created_at moved to 22h–23h50 of their own day, the
+ * only expenses of the demo with a time of their own), on her bad-mood days
+ * (4, 11, 18, 25) and low-energy days (10, 24) of the last 75, plus 3 nights
+ * of this week and 1 of the last (the weekly review's highlight). Four of
+ * them are streaks (3 within 1h30). One expense marked "Foi impulso", one
+ * "Não foi" (on a night that still counts).
+ */
+async function seedImpulse(
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+  { accounts, categoryId }: { accounts: string[]; categoryId: string },
+) {
+  const { current, previous } = weekDemoStarts(ctx.today);
+  const thisWeek: string[] = [];
+  for (let day = parse(current); compare(day, ctx.today) < 0; ) {
+    thisWeek.push(iso(day));
+    day = addDays(day, 1);
+  }
+  const lastWeekNight = iso(addDays(parse(previous), 2));
+  const older: string[] = [];
+  for (let offset = 14; offset <= 75; offset++) {
+    const date = addDays(ctx.today, -offset);
+    if (iso(date) >= previous) continue;
+    if ([4, 10, 11, 18, 24, 25].includes(date.day)) older.push(iso(date));
+  }
+  const nights = [...older.reverse(), lastWeekNight, ...thisWeek.slice(-3)];
+  const streaks = new Set([
+    older[1],
+    older[Math.floor(older.length / 2)],
+    older[older.length - 2],
+    thisWeek.at(-1),
+  ]);
+  const descriptions = ["Delivery", "Lanche", "Doces", "Açaí"];
+  const times = ["22:10", "22:50", "23:40"];
+  const ids: string[][] = [];
+  let n = 0;
+  for (const night of nights) {
+    const count = streaks.has(night)
+      ? 3
+      : night === lastWeekNight
+        ? 1
+        : 1 + (n % 2);
+    const created: string[] = [];
+    for (let i = 0; i < count; i++) {
+      n += 1;
+      const {
+        ids: [id],
+      } = await createTransaction(ctx, {
+        kind: "expense",
+        amountCents: 1_800 + ((n * 700) % 2_700),
+        accountId: accounts[n % accounts.length] as string,
+        categoryId,
+        description: descriptions[n % descriptions.length] as string,
+        occurredOn: night,
+      });
+      const time = count === 1 ? "23:20" : (times[i] as string);
+      await db
+        .update(transactions)
+        .set({ createdAt: new Date(`${night}T${time}:00-03:00`) })
+        .where(eq(transactions.id, id as string));
+      created.push(id as string);
+    }
+    ids.push(created);
+  }
+  const latest = ids.at(-1)?.[0];
+  const twoOfThisWeek = ids.slice(-3).find((list) => list.length >= 2)?.[1];
+  const marks = [
+    ...(latest ? [{ transactionId: latest, impulse: true }] : []),
+    ...(twoOfThisWeek
+      ? [{ transactionId: twoOfThisWeek, impulse: false }]
+      : []),
+  ];
+  if (marks.length > 0) {
+    await db
+      .insert(impulseMarks)
+      .values(marks.map((mark) => ({ userId: ctx.userId, ...mark })));
+  }
+}
+
+/**
  * Habits of the Assistente for Ana, started 40 days ago: "Beber água" every
  * day (done today), "Treinar" 3 times a week on her good days (not today, the
  * week still open), "Ler" on weekdays (pending today on a weekday) and an
@@ -1135,8 +1230,12 @@ async function seedHabits(ctx: Awaited<ReturnType<typeof getUserContext>>) {
   const weekMarks = new Map<number, number>();
   for (let offset = 0; offset <= 40; offset++) {
     const date = addDays(ctx.today, -offset);
-    // About 6 of every 7 days, today included.
-    if (offset % 7 !== 3) mark("Beber água", offset);
+    // About 6 of every 7 days, today included; the days of this week before
+    // today stay open, so the weekly review has no "habits_most" highlight
+    // and leaves a place for the late nights of seedImpulse.
+    if (offset % 7 !== 3 && (offset === 0 || offset > mondayOffset)) {
+      mark("Beber água", offset);
+    }
     // Treinar: up to 3 good days a week; at most 1 so far this week.
     const week = Math.floor((offset - mondayOffset + 6) / 7);
     const done = weekMarks.get(week) ?? 0;
@@ -1174,7 +1273,12 @@ async function seedPersonalGoals(
   { courseGoalId }: { courseGoalId: string },
 ) {
   const day = (offset: number) => iso(addDays(ctx.today, offset));
-  const doneAt = new Date(`${day(-2)}T12:00:00Z`);
+  // Last week's Wednesday: no step is done in the current week, so its
+  // "steps_done" highlight leaves the weekly review a place for the late
+  // nights of seedImpulse (budget, mood and late nights fill the three).
+  const doneAt = new Date(
+    `${iso(addDays(parse(weekDemoStarts(ctx.today).previous), 2))}T12:00:00Z`,
+  );
   const plan: {
     name: string;
     area: "personal" | "professional" | "health" | "studies" | "leisure";
@@ -1572,6 +1676,47 @@ async function seedPeople(
       updatedAt: ago(0),
     })),
   );
+
+  // Teo: the Assistente's flag and a consent to an older text, onboarding
+  // done, no finances.
+  const teoId = randomBytes(16).toString("hex");
+  await db.insert(user).values({
+    id: teoId,
+    name: "Teo Alves",
+    email: TEO_EMAIL,
+    emailVerified: false,
+    role: "user",
+    createdAt: ago(18),
+    updatedAt: ago(17),
+    legalVersion: LEGAL_VERSION,
+    legalAcceptedAt: new Date(),
+  });
+  await db.insert(account).values({
+    id: randomBytes(16).toString("hex"),
+    accountId: teoId,
+    providerId: "credential",
+    userId: teoId,
+    password: await hashPassword(TEO_PASSWORD),
+    createdAt: ago(17),
+    updatedAt: ago(17),
+  });
+  await ensureOwnerDefaults(teoId);
+  await db
+    .update(userSettings)
+    .set({ onboardingDoneAt: ago(17) })
+    .where(eq(userSettings.userId, teoId));
+  await db.insert(featureFlagOverrides).values({
+    userId: teoId,
+    key: "assistente_pessoal",
+    enabled: true,
+    updatedBy: admin.id,
+    updatedAt: ago(0),
+  });
+  await db.insert(assistantConsents).values({
+    userId: teoId,
+    version: "2026-12-06",
+    grantedAt: new Date("2026-12-06T12:00:00Z"),
+  });
 
   // Activity, oldest first (ids are time-ordered) --------------------------------
   const bruno = { id: brunoId, name: "Bruno Lima", email: BRUNO_EMAIL };

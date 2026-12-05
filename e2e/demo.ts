@@ -104,3 +104,11 @@ export function condominioMonth(): string {
  */
 export const RAFA_EMAIL = "rafa@meu-finan.local";
 export const RAFA_PASSWORD = "meu-finan-rafa";
+
+/**
+ * A regular account with the Assistente's flag and a consent to the text of
+ * 2026-12-06, older than the marks of "Quando você gasta": the gate shows the
+ * change. No finances. Only assistente-gatilhos.spec.ts signs in with it.
+ */
+export const TEO_EMAIL = "teo@meu-finan.local";
+export const TEO_PASSWORD = "meu-finan-teo";
