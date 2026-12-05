@@ -2,7 +2,7 @@
 // local day, keyed by (ctx.userId, day), so no id from the client reaches a
 // query. The most sensitive data of the app: never log the text, a search
 // term or a preview, not even while debugging.
-import { and, count, desc, eq, lt, type SQL, sql } from "drizzle-orm";
+import { and, between, count, desc, eq, lt, type SQL, sql } from "drizzle-orm";
 import { statementHref } from "@/components/transactions/statement-params";
 import { addDays, iso } from "@/lib/finance";
 import {
@@ -359,4 +359,26 @@ export async function journalDayContext(
       periodMonthOf(ctx, ctx.todayIso),
     ),
   };
+}
+
+/**
+ * The days from `from` to `to` (inclusive) that have a page, oldest first.
+ * Only the day column: never any text.
+ */
+export async function journalDaysBetween(
+  ctx: UserContext,
+  from: string,
+  to: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ day: journalEntries.day })
+    .from(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.userId, ctx.userId),
+        between(journalEntries.day, from, to),
+      ),
+    )
+    .orderBy(journalEntries.day);
+  return rows.map((row) => row.day);
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { condominioDate, condominioMonth, journalDemoDays } from "./demo-dates";
+import {
+  condominioDate,
+  condominioMonth,
+  journalDemoDays,
+  weekDemoStarts,
+} from "./demo-dates";
 
 describe("Condomínio do demo", () => {
   it("é o próximo sábado, nunca hoje", () => {
@@ -35,6 +40,27 @@ describe("Diário do demo", () => {
       meeting: "2026-12-30",
       walk: "2026-12-23",
       badNight: "2026-12-14",
+    });
+  });
+});
+
+describe("Semana do demo", () => {
+  it("começa na segunda, também no domingo e na virada do ano", () => {
+    expect(weekDemoStarts({ year: 2026, month: 12, day: 5 })).toEqual({
+      current: "2026-11-30",
+      previous: "2026-11-23",
+      next: "2026-12-07",
+    });
+    expect(weekDemoStarts({ year: 2026, month: 12, day: 6 }).current).toBe(
+      "2026-11-30",
+    );
+    expect(weekDemoStarts({ year: 2026, month: 11, day: 30 }).current).toBe(
+      "2026-11-30",
+    );
+    expect(weekDemoStarts({ year: 2027, month: 1, day: 1 })).toEqual({
+      current: "2026-12-28",
+      previous: "2026-12-21",
+      next: "2027-01-04",
     });
   });
 });

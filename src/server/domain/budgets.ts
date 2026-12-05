@@ -1,5 +1,5 @@
 // Monthly budgets with pace (doc 03 §11).
-import { and, between, eq, isNull, sql } from "drizzle-orm";
+import { and, between, eq, inArray, isNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import {
   addMonths,
@@ -284,4 +284,53 @@ export async function copyBudgetsFromPreviousMonth(
     .onConflictDoNothing()
     .returning({ id: budgets.id });
   return inserted.length;
+}
+
+export type MonthBudget = {
+  /** `YYYY-MM`. */
+  month: string;
+  categoryId: string;
+  name: string;
+  icon: string;
+  color: string;
+  budgetCents: number;
+};
+
+/**
+ * The budgets of the given months (`YYYY-MM`), as `getBudgets` lists them
+ * (archived categories left out). The weekly review shares them by days.
+ */
+export async function budgetsForMonths(
+  ctx: UserContext,
+  months: readonly string[],
+): Promise<MonthBudget[]> {
+  if (months.length === 0) return [];
+  const rows = await db
+    .select({
+      month: budgets.month,
+      categoryId: budgets.categoryId,
+      name: categories.name,
+      icon: categories.icon,
+      color: categories.color,
+      budgetCents: budgets.amountCents,
+    })
+    .from(budgets)
+    .innerJoin(
+      categories,
+      and(
+        eq(categories.id, budgets.categoryId),
+        eq(categories.userId, ctx.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(budgets.userId, ctx.userId),
+        inArray(
+          budgets.month,
+          months.map((month) => `${month}-01`),
+        ),
+        isNull(categories.archivedAt),
+      ),
+    );
+  return rows.map((row) => ({ ...row, month: row.month.slice(0, 7) }));
 }

@@ -6,12 +6,14 @@
 import {
   and,
   asc,
+  between,
   count,
   eq,
   gt,
   gte,
   inArray,
   isNull,
+  lt,
   max,
   sql,
 } from "drizzle-orm";
@@ -860,4 +862,118 @@ export async function reorderSteps(
         .where(ownedStep(ctx, row.id));
     }
   });
+}
+
+export type GoalsWeekActivity = {
+  /** Steps done in the week (any goal: it is history), oldest first. */
+  steps: {
+    id: string;
+    title: string;
+    goalId: string;
+    goalName: string;
+    area: PersonalGoalArea;
+    doneAt: Date;
+  }[];
+  /** Goals completed in the week. */
+  completed: {
+    id: string;
+    name: string;
+    area: PersonalGoalArea;
+    completedOn: string;
+  }[];
+  /** Active goals due in the next week. */
+  deadlines: {
+    id: string;
+    name: string;
+    area: PersonalGoalArea;
+    deadline: string;
+  }[];
+};
+
+/**
+ * What the goals did in a week (the weekly review): steps done between the
+ * instants `from` and `to` (local midnights, so no time zone in SQL), goals
+ * completed from `start` to `end` and active goals due from `nextStart` to
+ * `nextEnd`.
+ */
+export async function goalsWeekActivity(
+  ctx: UserContext,
+  range: {
+    from: Date;
+    to: Date;
+    start: string;
+    end: string;
+    nextStart: string;
+    nextEnd: string;
+  },
+): Promise<GoalsWeekActivity> {
+  const [steps, completed, deadlines] = await Promise.all([
+    db
+      .select({
+        id: personalGoalSteps.id,
+        title: personalGoalSteps.title,
+        goalId: personalGoalSteps.goalId,
+        goalName: personalGoals.name,
+        area: personalGoals.area,
+        doneAt: personalGoalSteps.doneAt,
+      })
+      .from(personalGoalSteps)
+      .innerJoin(
+        personalGoals,
+        and(
+          eq(personalGoals.id, personalGoalSteps.goalId),
+          eq(personalGoals.userId, personalGoalSteps.userId),
+        ),
+      )
+      .where(
+        and(
+          eq(personalGoalSteps.userId, ctx.userId),
+          gte(personalGoalSteps.doneAt, range.from),
+          lt(personalGoalSteps.doneAt, range.to),
+        ),
+      )
+      .orderBy(asc(personalGoalSteps.doneAt)),
+    db
+      .select({
+        id: personalGoals.id,
+        name: personalGoals.name,
+        area: personalGoals.area,
+        completedOn: personalGoals.completedOn,
+      })
+      .from(personalGoals)
+      .where(
+        and(
+          eq(personalGoals.userId, ctx.userId),
+          between(personalGoals.completedOn, range.start, range.end),
+        ),
+      )
+      .orderBy(asc(personalGoals.completedOn)),
+    db
+      .select({
+        id: personalGoals.id,
+        name: personalGoals.name,
+        area: personalGoals.area,
+        deadline: personalGoals.deadline,
+      })
+      .from(personalGoals)
+      .where(
+        and(
+          eq(personalGoals.userId, ctx.userId),
+          isActive,
+          between(personalGoals.deadline, range.nextStart, range.nextEnd),
+        ),
+      )
+      .orderBy(asc(personalGoals.deadline)),
+  ]);
+  return {
+    steps: steps.flatMap((row) =>
+      row.doneAt ? [{ ...row, doneAt: row.doneAt }] : [],
+    ),
+    completed: completed.flatMap((row) =>
+      row.completedOn ? [{ ...row, completedOn: row.completedOn }] : [],
+    ),
+    deadlines: deadlines.flatMap((row) =>
+      row.deadline ? [{ ...row, deadline: row.deadline }] : [],
+    ),
+  };
 }

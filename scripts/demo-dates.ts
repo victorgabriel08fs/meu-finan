@@ -29,3 +29,20 @@ export function journalDemoDays(today: LocalDate): {
     badNight: iso(addDays(today, -19)),
   };
 }
+
+/**
+ * Mondays of Ana's weekly focus: the current week, the one before (both with
+ * a focus) and the next one (left for the e2e to choose).
+ */
+export function weekDemoStarts(today: LocalDate): {
+  current: string;
+  previous: string;
+  next: string;
+} {
+  const monday = addDays(today, -((dayOfWeek(today) + 6) % 7));
+  return {
+    current: iso(monday),
+    previous: iso(addDays(monday, -7)),
+    next: iso(addDays(monday, 7)),
+  };
+}

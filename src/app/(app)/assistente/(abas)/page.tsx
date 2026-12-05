@@ -7,8 +7,11 @@ import { MoodSpendingCard } from "@/components/assistant/mood-spending-card";
 import { MoodTodayCard } from "@/components/assistant/mood-today-card";
 import { NextStepsCard } from "@/components/assistant/next-steps-card";
 import { PatternsCard } from "@/components/assistant/patterns-card";
+import { WeeklyReviewCard } from "@/components/assistant/weekly-review-card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { pickHabitMoodHighlight } from "@/lib/habits/mood-cross";
+import { weekMood } from "@/lib/weekly-review/mood";
+import { currentWeekStart, weekRange } from "@/lib/weekly-review/week";
 import { requireUser } from "@/server/dal";
 import { getUserContext } from "@/server/domain/context";
 import { listGoalOptions } from "@/server/domain/goals";
@@ -22,13 +25,14 @@ import { journalHub } from "@/server/domain/journal";
 import { getMoodEntry, moodSpendingInsight } from "@/server/domain/mood";
 import { moodPatternsOf } from "@/server/domain/mood-patterns";
 import { personalGoalsHub } from "@/server/domain/personal-goals";
+import { weeklyFocusHub } from "@/server/domain/weekly-review";
 import { isFlagEnabled } from "@/server/flags";
 
 export const metadata: Metadata = { title: "Assistente" };
 
 /**
- * Assistente (doc 02 §6.21), early access behind assistente_pessoal: today's
- * mood and habits, the next steps of the personal goals, the way into today's page of the
+ * Assistente (doc 02 §6.21), early access behind assistente_pessoal: the
+ * week's focus and the way into its review, today's mood and habits, the next steps of the personal goals, the way into today's page of the
  * Diário (never its text), the patterns of the mood with money (or, while there is
  * none, how it moves spending) and the way to the habits, the goals and
  * the history (the tabs above).
@@ -57,6 +61,7 @@ async function Assistant() {
     goalsHub,
     financialOptions,
     journal,
+    weekFocus,
   ] = await Promise.all([
     getMoodEntry(ctx, ctx.todayIso),
     moodSpendingInsight(ctx),
@@ -66,15 +71,39 @@ async function Assistant() {
     personalGoalsHub(ctx),
     listGoalOptions(ctx),
     journalHub(ctx),
+    weeklyFocusHub(ctx),
   ]);
   const due = habitsDueToday(overview.active);
   const highlight = pickHabitMoodHighlight(
     habitsWithMood(ctx, overview.active, moods),
   );
+  // "Sua semana" from what is loaded already: no query of its own.
+  const glance = {
+    habitsDone: overview.active.reduce(
+      (sum, habit) =>
+        sum + Math.min(habit.stats.week.done, habit.stats.week.target),
+      0,
+    ),
+    habitsTarget: overview.active.reduce(
+      (sum, habit) => sum + habit.stats.week.target,
+      0,
+    ),
+    moodAverage: weekMood(
+      moods,
+      weekRange(currentWeekStart(ctx.todayIso)),
+      ctx.todayIso,
+    ).average,
+  };
   return (
     <>
       <h2 className="sr-only">Resumo</h2>
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <WeeklyReviewCard
+          today={ctx.todayIso}
+          focus={weekFocus.current}
+          nextFocus={weekFocus.next}
+          glance={glance}
+        />
         <MoodTodayCard day={ctx.todayIso} entry={today} />
         <HabitsTodayCard
           today={ctx.todayIso}
@@ -114,6 +143,7 @@ function AssistantSkeleton() {
   return (
     <LoadingRegion className="flex flex-col gap-7">
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Skeleton className="h-28 rounded-card lg:col-span-2" />
         <Skeleton className="h-62 rounded-card" />
         <Skeleton className="h-48 rounded-card" />
         <Skeleton className="h-56 rounded-card" />

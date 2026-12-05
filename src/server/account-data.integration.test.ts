@@ -368,6 +368,22 @@ describe("exporting all of one's data", () => {
     }
   });
 
+  it("leaves the weekly focus out of the export", async () => {
+    const { weeklyFocus } = m.schema;
+    await m.db.insert(weeklyFocus).values({
+      userId: ANA.id,
+      weekStart: "2026-09-28",
+      focus: "Foco secreto da Ana",
+    });
+    try {
+      const text = JSON.stringify(await exportOf(ANA.id));
+      expect(text).not.toContain("Foco secreto da Ana");
+      expect(text).not.toContain("weekly");
+    } finally {
+      await m.db.delete(weeklyFocus).where(eq(weeklyFocus.userId, ANA.id));
+    }
+  });
+
   it("holds only the person's rows and, of a group, names and their part", async () => {
     const data = await exportOf(BRUNO.id);
     const text = JSON.stringify(data);

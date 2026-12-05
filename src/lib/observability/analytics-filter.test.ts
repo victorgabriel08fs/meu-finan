@@ -32,6 +32,7 @@ describe("filterAnalyticsEvent", () => {
       "https://app.test/assistente/diario",
       "https://app.test/assistente/diario/2026-12-03",
       "https://app.test/assistente/diario/2026-12-03?pergunta=grateful",
+      "https://app.test/assistente/semana?semana=2026-11-23",
     ]) {
       expect(filterAnalyticsEvent(event(url)), url).toBeNull();
     }
