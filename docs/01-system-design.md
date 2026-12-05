@@ -713,6 +713,17 @@ create table mood_entries (            -- humor do dia (um por pessoa e dia); no
   primary key (user_id, day)
 );
 
+create table sleep_entries (           -- sono e energia (um por pessoa e dia em que a noite terminou); no export; apagado na revogação
+  user_id       text not null references "user"(id) on delete cascade,
+  day           date not null,         -- dia local (America/Sao_Paulo)
+  sleep_minutes smallint not null check (sleep_minutes between 0 and 1440),
+  sleep_quality smallint not null check (sleep_quality between 1 and 5),
+  energy        smallint not null check (energy between 1 and 5),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  primary key (user_id, day)
+);
+
 create table habits (                  -- hábitos (flag assistente_pessoal); no export com autorização ativa
   id            uuid primary key,
   user_id       text not null references "user"(id) on delete cascade,
@@ -811,7 +822,7 @@ create table assistant_consents (    -- autorização do Assistente (LGPD art. 1
 -- Sem nenhuma informação da área. Autorizar de novo limpa revoked_at e atualiza granted_at e version.
 -- Gate no servidor: com a flag e sem linha ativa na versão atual, as páginas de /assistente/* vão para /assistente/autorizar
 -- (`requireAssistant`) e as actions do Assistente recusam (`assistantAction`, ASSISTANT_CONSENT_REQUIRED).
--- Revogar (`revokeAssistantConsent`, digitando "apagar") apaga numa transação as sete tabelas do Assistente da pessoa,
+-- Revogar (`revokeAssistantConsent`, digitando "apagar") apaga numa transação as oito tabelas do Assistente da pessoa,
 -- marca revoked_at e não mexe em finanças; funciona mesmo com a flag desligada. Sem registro na Atividade da administração.
 -- Exportar: `assistant` entra em prumo-dados.json sempre que houver linha de autorização ou registros da área.
 
