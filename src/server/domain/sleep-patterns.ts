@@ -20,8 +20,19 @@ export type SleepPatterns = {
 export async function sleepPatternsOf(
   ctx: UserContext,
 ): Promise<SleepPatterns> {
-  const from = iso(addDays(ctx.today, -(MOOD_INSIGHT_DAYS - 1)));
-  const to = ctx.todayIso;
+  return sleepPatternsBetween(
+    ctx,
+    iso(addDays(ctx.today, -(MOOD_INSIGHT_DAYS - 1))),
+    ctx.todayIso,
+  );
+}
+
+/** The patterns of the window [from, to] (a month that is over ends it earlier). */
+export async function sleepPatternsBetween(
+  ctx: UserContext,
+  from: string,
+  to: string,
+): Promise<SleepPatterns> {
   const [nights, moods, spent] = await Promise.all([
     listSleepEntries(ctx, { from, to }),
     listMoodEntries(ctx, { from, to }),

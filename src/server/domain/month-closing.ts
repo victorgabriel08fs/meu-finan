@@ -156,6 +156,15 @@ const sortOver = <
       a.categoryName.localeCompare(b.categoryName, "pt-BR"),
   );
 
+/** The period before `range` (its comparison month). */
+export function previousClosingRange(
+  ctx: UserContext,
+  range: PeriodRange,
+): PeriodRange {
+  const { current } = closingRange(ctx, range.month);
+  return toRange(shiftPeriod(range.period, -1), current.period);
+}
+
 /**
  * Fechamento do mês (doc 02 §6.12, doc 03 §12): how a finished financial
  * month went, from its own rows (nothing is stored). Paid income and expenses
@@ -171,7 +180,7 @@ export async function monthClosing(
   if (range.end >= ctx.todayIso) return null;
   const { lastClosed, current } = closingRange(ctx, range.month);
   const latest = range.month === lastClosed.month;
-  const previousRange = toRange(shiftPeriod(range.period, -1), current.period);
+  const previousRange = previousClosingRange(ctx, range);
 
   const [totals, previousTotals, budgetOverview, comparison] =
     await Promise.all([

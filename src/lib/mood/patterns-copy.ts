@@ -25,6 +25,29 @@ export function formatCountAverage(value: number): string {
   return countFormat.format(value);
 }
 
+/** The window a sentence cites: "Nos últimos 90 dias" or one ending in the past. */
+export type PatternWindow = {
+  lead: string;
+  within: string;
+  /** After a count of days ("em 4 dias dos últimos 90"). */
+  withinShort: string;
+};
+
+export const LAST_90_DAYS: PatternWindow = {
+  lead: "Nos últimos 90 dias",
+  within: "dos últimos 90 dias",
+  withinShort: "dos últimos 90",
+};
+
+/** The 90 days up to `dayMonth` ("31 de outubro"), for a month that is over. */
+export function patternWindowUntil(dayMonth: string): PatternWindow {
+  return {
+    lead: `Nos 90 dias até ${dayMonth}`,
+    within: `dos 90 dias até ${dayMonth}`,
+    withinShort: `dos 90 dias até ${dayMonth}`,
+  };
+}
+
 /** One part as plain text, money formatted by `formatMoney`. */
 export function partText(
   part: PatternPart,
@@ -84,6 +107,7 @@ function comparison(more: number, less: number, other: string): PatternPart[] {
 export function patternParts(
   pattern: MoodPattern,
   categoryName?: string,
+  window: PatternWindow = LAST_90_DAYS,
 ): PatternPart[] {
   switch (pattern.kind) {
     case "spending_mood": {
@@ -95,8 +119,8 @@ export function patternParts(
       const other = onLow ? "nos dias bons" : "nos dias ruins";
       const how =
         pattern.ratio === null || pattern.ratio > PATTERN_PERCENT_MAX
-          ? `Nos últimos 90 dias, você parece gastar mais ${where}: `
-          : `Nos últimos 90 dias, você parece gastar ${wholePercent(pattern.ratio)} mais ${where}: `;
+          ? `${window.lead}, você parece gastar mais ${where}: `
+          : `${window.lead}, você parece gastar ${wholePercent(pattern.ratio)} mais ${where}: `;
       return [how, ...comparison(more, less, other)];
     }
     case "category_mood": {
@@ -107,7 +131,7 @@ export function patternParts(
       const where = onLow ? "nos dias ruins" : "nos dias bons";
       const other = onLow ? "nos dias bons" : "nos dias ruins";
       return [
-        `${categoryName ?? "Uma categoria"} parece subir ${where}: `,
+        `Os gastos com ${categoryName ?? "uma categoria"} parecem subir ${where}: `,
         ...comparison(more, less, other),
       ];
     }
@@ -143,8 +167,9 @@ export function patternText(
   pattern: MoodPattern,
   formatMoney: (cents: number) => string,
   categoryName?: string,
+  window: PatternWindow = LAST_90_DAYS,
 ): string {
-  return patternParts(pattern, categoryName)
+  return patternParts(pattern, categoryName, window)
     .map((part) => partText(part, formatMoney))
     .join("");
 }

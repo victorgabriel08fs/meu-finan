@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ImpulsePattern } from "@/lib/finance/impulse-patterns";
-import { formatCountAverage } from "@/lib/mood/patterns-copy";
+import {
+  formatCountAverage,
+  patternWindowUntil,
+} from "@/lib/mood/patterns-copy";
 import {
   type ImpulsePatternView,
   impulseLimitNote,
@@ -114,5 +117,28 @@ describe("the other texts", () => {
       { money: 4200 },
       ", calculado pelos seus próprios gastos.",
     ]);
+  });
+});
+
+describe("impulse sentences with a window", () => {
+  const until = patternWindowUntil("31 de outubro");
+  const [late, streaks] = PATTERNS as [ImpulsePatternView, ImpulsePatternView];
+
+  it("keeps the last 90 days by default, byte by byte", () => {
+    expect(text(late)).toBe(
+      "Você costuma fazer gastos pequenos tarde da noite: em 9 noites dos últimos 90 dias, depois das 22h. Somaram R$ 312.",
+    );
+    expect(text(streaks)).toBe(
+      "Às vezes os gastos pequenos vêm em sequência: em 5 dias dos últimos 90, foram 3 ou mais em menos de 2 horas.",
+    );
+  });
+
+  it("cites the window of a month that is over", () => {
+    expect(impulsePatternText(late, (c) => `R$ ${c / 100}`, until)).toBe(
+      "Você costuma fazer gastos pequenos tarde da noite: em 9 noites dos 90 dias até 31 de outubro, depois das 22h. Somaram R$ 312.",
+    );
+    expect(impulsePatternText(streaks, (c) => `R$ ${c / 100}`, until)).toBe(
+      "Às vezes os gastos pequenos vêm em sequência: em 5 dias dos 90 dias até 31 de outubro, foram 3 ou mais em menos de 2 horas.",
+    );
   });
 });
