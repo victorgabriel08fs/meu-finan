@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MonthRecap } from "@/server/domain/month-recap";
+import { assistantRecap, moodOf } from "./assistant-fixture";
 import {
   buildRecapSlides,
   nextIndex,
@@ -671,5 +672,79 @@ describe("seen month, one per person", () => {
     });
     expect(readSeenMonth("u1")).toBeNull();
     expect(() => writeSeenMonth("u1", "2026-10")).not.toThrow();
+  });
+});
+
+describe("buildRecapSlides: the Assistente's parts", () => {
+  const withAssistant = (over: Overrides = {}) =>
+    buildRecapSlides(
+      recap(over),
+      { minComparisonDiffCents: 1_000 },
+      assistantRecap(),
+    );
+  const idsOf = (slides: ReturnType<typeof build>) =>
+    slides.map((slide) => slide.id);
+
+  it("without them the recap is exactly what it was", () => {
+    expect(
+      buildRecapSlides(recap(), { minComparisonDiffCents: 1_000 }, null),
+    ).toEqual(build());
+  });
+
+  it("comes after the budgets and before what continues", () => {
+    expect(idsOf(withAssistant())).toEqual([
+      "intro",
+      "flow",
+      "left",
+      "days",
+      "categories",
+      "biggest",
+      "comparison",
+      "budgets",
+      "mood",
+      "sleep",
+      "small",
+      "routine",
+      "next",
+      "outro",
+    ]);
+  });
+
+  it("keeps its place without budgets and without what continues", () => {
+    expect(
+      idsOf(withAssistant({ closing: { budgets: null, next: null } })).slice(
+        -6,
+      ),
+    ).toEqual(["comparison", "mood", "sleep", "small", "routine", "outro"]);
+  });
+
+  it("changes only the lead of the opening, and only with a part", () => {
+    expect(find(withAssistant(), "intro").lead).toBe(
+      "Veja como foi o seu mês, no dinheiro e no dia a dia.",
+    );
+    const nothing = assistantRecap({
+      mood: {
+        month: moodOf(0, null),
+        previous: moodOf(0, null),
+        pattern: null,
+      },
+      sleep: {
+        month: { ...assistantRecap().sleep.month, recorded: 0 },
+        previous: assistantRecap().sleep.previous,
+        pattern: null,
+      },
+      small: { ...assistantRecap().small, enough: false },
+      habits: { done: 0, target: 0, items: [] },
+      goals: { stepsDone: 0, completed: [] },
+    });
+    const slides = buildRecapSlides(
+      recap(),
+      { minComparisonDiffCents: 1_000 },
+      nothing,
+    );
+    expect(slides).toEqual(build());
+    expect(find(slides, "intro").lead).toBe(
+      "Veja em 1 minuto como foi o seu mês.",
+    );
   });
 });

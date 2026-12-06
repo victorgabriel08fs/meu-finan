@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { MoodPattern } from "@/lib/finance/mood-patterns";
 import {
   formatCountAverage,
+  LAST_90_DAYS,
   partText,
   patternText,
+  patternWindowUntil,
   weekdayPlural,
   wholePercent,
 } from "./patterns-copy";
@@ -62,7 +64,7 @@ describe("pattern sentences", () => {
       categoryId: "x",
     } as MoodPattern;
     expect(patternText(pattern, money, "Restaurantes")).toBe(
-      "Restaurantes parece subir nos dias ruins: R$ 142 por dia, contra R$ 115 nos dias bons.",
+      "Os gastos com Restaurantes parecem subir nos dias ruins: R$ 142 por dia, contra R$ 115 nos dias bons.",
     );
   });
 
@@ -142,5 +144,36 @@ describe("partText", () => {
     expect(formatCountAverage(3.24)).toBe("3,2");
     expect(formatCountAverage(3)).toBe("3");
     expect(formatCountAverage(0.75)).toBe("0,8");
+  });
+});
+
+describe("pattern windows", () => {
+  it("defaults to the last 90 days, as the sentence always said", () => {
+    expect(patternText(spending("more_on_low", 0.234), money)).toBe(
+      patternText(
+        spending("more_on_low", 0.234),
+        money,
+        undefined,
+        LAST_90_DAYS,
+      ),
+    );
+  });
+
+  it("names the window of a month that is over", () => {
+    expect(patternWindowUntil("31 de outubro")).toEqual({
+      lead: "Nos 90 dias até 31 de outubro",
+      within: "dos 90 dias até 31 de outubro",
+      withinShort: "dos 90 dias até 31 de outubro",
+    });
+    expect(
+      patternText(
+        spending("more_on_high", null),
+        money,
+        undefined,
+        patternWindowUntil("31 de outubro"),
+      ),
+    ).toBe(
+      "Nos 90 dias até 31 de outubro, você parece gastar mais nos dias bons: R$ 115 por dia, contra R$ 142 nos dias ruins.",
+    );
   });
 });

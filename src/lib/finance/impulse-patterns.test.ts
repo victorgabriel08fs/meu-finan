@@ -12,6 +12,7 @@ import {
   SMALL_MAX_CENTS,
   SMALL_MIN_CENTS,
   smallExpenseLimit,
+  smallExpensesSummary,
 } from "./impulse-patterns";
 
 // 90 days; the first half ends on 2026-08-21.
@@ -334,5 +335,99 @@ describe("lateNights", () => {
     expect(
       lateNights(list, flags, day(0), day(6), new Set([list[2]?.id ?? ""])),
     ).toBe(1);
+  });
+});
+
+describe("smallExpensesSummary", () => {
+  const summary = (
+    expenses: ImpulseExpense[],
+    from: string,
+    to: string,
+    excluded = new Set<string>(),
+    limit = 5000,
+  ) =>
+    smallExpensesSummary(
+      expenses,
+      classifyExpenses(
+        expenses.filter((e) => !excluded.has(e.id)),
+        limit,
+      ),
+      from,
+      to,
+      excluded,
+    );
+
+  it("counts the small expenses of the interval only", () => {
+    const list = [
+      expense(day(10), "12:00", 3000),
+      expense(day(11), "12:00", 9000),
+      expense(day(20), "12:00", 2000),
+    ];
+    expect(summary(list, day(10), day(15))).toEqual({
+      count: 1,
+      totalCents: 3000,
+      lateNights: 0,
+      streakDays: 0,
+    });
+  });
+
+  it("leaves the ones marked Não foi out of everything", () => {
+    const late = expense(day(10), "23:30", 3000);
+    const other = expense(day(11), "23:30", 2000);
+    expect(
+      summary([late, other], day(10), day(11), new Set([late.id])),
+    ).toEqual({ count: 1, totalCents: 2000, lateNights: 1, streakDays: 0 });
+  });
+
+  it("counts distinct nights and days, and ignores an entry without a time", () => {
+    const list = [
+      expense(day(10), "23:00"),
+      expense(day(10), "23:30"),
+      expense(day(11), null),
+      expense(day(12), "10:00"),
+      expense(day(12), "10:20"),
+      expense(day(12), "10:40"),
+    ];
+    const result = summary(list, day(10), day(12));
+    expect(result.count).toBe(6);
+    expect(result.lateNights).toBe(1);
+    expect(result.streakDays).toBe(1);
+  });
+
+  it("keeps the summary within the small expenses of the interval", () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            offset: fc.integer({ min: 0, max: 30 }),
+            hour: fc.integer({ min: 0, max: 23 }),
+            cents: fc.integer({ min: 100, max: 20_000 }),
+          }),
+          { maxLength: 40 },
+        ),
+        fc.integer({ min: 0, max: 30 }),
+        fc.integer({ min: 0, max: 30 }),
+        (rows, a, b) => {
+          const [from, to] = [Math.min(a, b), Math.max(a, b)];
+          const list = rows.map((r, i) =>
+            expense(
+              day(r.offset),
+              `${String(r.hour).padStart(2, "0")}:${String((i * 7) % 60).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`,
+              r.cents,
+            ),
+          );
+          const result = summary(list, day(from), day(to));
+          const small = list.filter(
+            (e) => e.date >= day(from) && e.date <= day(to) && e.cents <= 5000,
+          );
+          expect(result.count).toBe(small.length);
+          expect(result.totalCents).toBe(
+            small.reduce((total, e) => total + e.cents, 0),
+          );
+          expect(result.lateNights).toBeLessThanOrEqual(result.count);
+          expect(result.streakDays).toBeLessThanOrEqual(result.count);
+        },
+      ),
+    );
   });
 });

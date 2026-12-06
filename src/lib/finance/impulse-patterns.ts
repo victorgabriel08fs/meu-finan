@@ -292,6 +292,49 @@ export function lateNights(
   return nights.size;
 }
 
+export type SmallExpensesSummary = {
+  count: number;
+  totalCents: number;
+  lateNights: number;
+  streakDays: number;
+};
+
+/**
+ * Small expenses dated in [from, to]: how many, how much, distinct nights
+ * late at night and distinct days with a streak. `excluded` (marked "Não
+ * foi") counts in nothing. `flags` come from `classifyExpenses`.
+ */
+export function smallExpensesSummary(
+  expenses: readonly ImpulseExpense[],
+  flags: ReadonlyMap<string, ImpulseFlags>,
+  from: string,
+  to: string,
+  excluded: ReadonlySet<string> = new Set(),
+): SmallExpensesSummary {
+  let count = 0;
+  let totalCents = 0;
+  const nights = new Set<string>();
+  const streaks = new Set<string>();
+  for (const expense of expenses) {
+    if (expense.date < from || expense.date > to) continue;
+    if (excluded.has(expense.id)) continue;
+    const flag = flags.get(expense.id);
+    if (!flag?.small) continue;
+    assertCents(expense.cents, "cents");
+    count += 1;
+    totalCents += expense.cents;
+    if (flag.late) nights.add(expense.date);
+    if (flag.streak) streaks.add(expense.date);
+  }
+  assertCents(totalCents, "totalCents");
+  return {
+    count,
+    totalCents,
+    lateNights: nights.size,
+    streakDays: streaks.size,
+  };
+}
+
 function mean(values: readonly number[]): number {
   if (values.length === 0) return 0;
   let total = 0;

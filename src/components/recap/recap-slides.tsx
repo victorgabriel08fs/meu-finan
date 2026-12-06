@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { easeOutCubic } from "@/components/money/count-up";
 import { Money } from "@/components/money/money";
@@ -18,11 +17,9 @@ import { useCountUp } from "@/components/money/use-count-up";
 import { SaveLeftoverButton } from "@/components/reports/save-leftover-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { usePrivacyStore } from "@/stores/privacy";
 import type { RecapSlide } from "./model";
 import {
   EASE_ENTER,
-  RECAP_COUNT_MS,
   RECAP_POP_MS,
   RECAP_REVEAL_MS,
   RECAP_RING_MS,
@@ -32,6 +29,14 @@ import {
   weekEnd,
 } from "./motion";
 import { RecapBar, RecapDayStrip, RecapRing } from "./recap-charts";
+import {
+  Body,
+  Column,
+  money,
+  RecapMoney,
+  Reveal,
+  SlideTitle,
+} from "./recap-primitives";
 
 type SlideOf<Id extends RecapSlide["id"]> = Extract<RecapSlide, { id: Id }>;
 
@@ -41,146 +46,6 @@ type SlideOf<Id extends RecapSlide["id"]> = Extract<RecapSlide, { id: Id }>;
  * after the other (100 ms apart, five at most). Every value goes through
  * <Money>, so privacy mode hides it here as everywhere.
  */
-
-/** Fade and rise of the nth element of a part. */
-function Reveal({
-  index = 0,
-  delay,
-  as = "div",
-  className,
-  children,
-}: {
-  index?: number;
-  /** Seconds before it starts, instead of the nth element's own. */
-  delay?: number;
-
-  as?: "div" | "li";
-  className?: string;
-  children: ReactNode;
-}) {
-  const reduce = useReducedMotion();
-  const Tag = as === "li" ? m.li : m.div;
-  return (
-    <Tag
-      className={className}
-      initial={reduce ? false : { opacity: 0, y: RECAP_RISE_PX }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: RECAP_REVEAL_MS / 1000,
-        ease: EASE_ENTER,
-        delay: reduce ? 0 : (delay ?? stagger(index)),
-      }}
-    >
-      {children}
-    </Tag>
-  );
-}
-
-/** The part's heading; the player moves the focus here on every change. */
-function SlideTitle({
-  children,
-  className,
-  id,
-}: {
-  children: ReactNode;
-  className?: string;
-  id?: string;
-}) {
-  return (
-    <h2
-      id={id}
-      tabIndex={-1}
-      data-recap-title=""
-      className={cn(
-        "text-balance hyphens-auto text-[length:min(1.75rem,8vw)] leading-tight font-bold tracking-tight text-fg outline-none",
-        className,
-      )}
-    >
-      {children}
-    </h2>
-  );
-}
-
-const Body = ({ children }: { children: ReactNode }) => (
-  <p className="text-body text-fg-2">{children}</p>
-);
-
-/** The shared layout: content centred in the height that is left. */
-function Column({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "mx-auto my-auto flex w-full max-w-110 flex-col gap-6 py-4",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-/**
- * The hero figure: counts up from zero when its part comes in, skipping the
- * count with reduced motion or privacy mode. Screen readers hear the final
- * value once.
- */
-function RecapMoney({
-  cents,
-  negative = false,
-  size = "3.5rem",
-  variant = "display",
-  delay = 0,
-}: {
-  cents: number;
-  negative?: boolean;
-  size?: string;
-  variant?: "display" | "title";
-  /** Seconds before the count starts: when the figure shows up. */
-  delay?: number;
-}) {
-  const hidden = usePrivacyStore((state) => state.hidden);
-  const reduce = useReducedMotion();
-  const value = useCountUp(cents, {
-    initial: 0,
-    durationMs: RECAP_COUNT_MS,
-    delayMs: delay * 1000,
-    skip: hidden || !!reduce,
-    ease: easeOutCubic,
-  });
-  const sign = negative ? -1 : 1;
-  return (
-    <div className="@container w-full">
-      <span aria-hidden="true">
-        <Money
-          cents={sign * value}
-          variant={variant}
-          sign={negative ? "auto" : "never"}
-          tone="neutral"
-          size={size}
-          className="leading-none"
-        />
-      </span>
-      <span className="sr-only">
-        <Money
-          cents={sign * cents}
-          variant={variant}
-          sign={negative ? "auto" : "never"}
-          tone="neutral"
-        />
-      </span>
-    </div>
-  );
-}
-
-const money = (cents: number, variant: "headline" | "callout" = "headline") => (
-  <Money cents={cents} variant={variant} sign="never" tone="neutral" />
-);
 
 export function IntroSlide({ slide }: { slide: SlideOf<"intro"> }) {
   const reduce = useReducedMotion();
@@ -371,7 +236,12 @@ export function DaysSlide({ slide }: { slide: SlideOf<"days"> }) {
         {slide.withoutLabel ? (
           <p className="text-callout text-fg-2">{slide.withoutLabel}</p>
         ) : null}
-        <Button asChild variant="ghost" size="sm" className="mt-1 self-start">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="mt-1 min-h-11 self-start"
+        >
           <Link href={slide.href}>
             <CalendarDays aria-hidden="true" />
             Ver no Calendário
@@ -437,7 +307,12 @@ export function CategoriesSlide({ slide }: { slide: SlideOf<"categories"> }) {
         ) : null}
       </ul>
       <Reveal index={6}>
-        <Button asChild variant="ghost" size="sm" className="self-start">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="min-h-11 self-start"
+        >
           <Link href={slide.href}>Ver categorias</Link>
         </Button>
       </Reveal>
@@ -478,7 +353,7 @@ export function BiggestSlide({ slide }: { slide: SlideOf<"biggest"> }) {
             {extra}
           </p>
         ))}
-        <Button asChild variant="ghost" size="sm" className="mt-2">
+        <Button asChild variant="ghost" size="sm" className="mt-2 min-h-11">
           <Link href={slide.href}>Ver no extrato</Link>
         </Button>
       </Reveal>
@@ -631,7 +506,12 @@ export function BudgetsSlide({ slide }: { slide: SlideOf<"budgets"> }) {
         </ul>
       ) : null}
       <Reveal index={5}>
-        <Button asChild variant="ghost" size="sm" className="self-start">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="min-h-11 self-start"
+        >
           <Link href={slide.href}>Ver orçamentos</Link>
         </Button>
       </Reveal>

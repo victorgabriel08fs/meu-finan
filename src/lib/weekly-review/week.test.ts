@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, dayOfWeek, iso, parse } from "@/lib/finance/dates";
 import {
+  dayRange,
   elapsedDays,
   isFocusEditable,
   isWeekStart,
@@ -115,5 +116,30 @@ describe("weeklyCardState", () => {
       expect(state(day, false, true)).toBe("choose_focus");
       expect(state(day, true, false)).toBe("focus");
     }
+  });
+});
+
+describe("dayRange", () => {
+  it("lists every day of a month", () => {
+    const october = dayRange("2026-10-01", "2026-10-31");
+    expect(october.days).toHaveLength(31);
+    expect(october.start).toBe("2026-10-01");
+    expect(october.end).toBe("2026-10-31");
+  });
+
+  it("handles February and leap years", () => {
+    expect(dayRange("2026-02-01", "2026-02-28").days).toHaveLength(28);
+    expect(dayRange("2028-02-01", "2028-02-29").days).toHaveLength(29);
+  });
+
+  it("handles a period from the 5th to the 4th", () => {
+    const period = dayRange("2026-10-05", "2026-11-04");
+    expect(period.days).toHaveLength(31);
+    expect(period.days[26]).toBe("2026-10-31");
+    expect(period.days[27]).toBe("2026-11-01");
+  });
+
+  it("is one day when start equals end", () => {
+    expect(dayRange("2026-10-05", "2026-10-05").days).toEqual(["2026-10-05"]);
   });
 });

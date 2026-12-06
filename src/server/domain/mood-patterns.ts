@@ -26,8 +26,19 @@ export type MoodPatterns = {
 };
 
 export async function moodPatternsOf(ctx: UserContext): Promise<MoodPatterns> {
-  const from = iso(addDays(ctx.today, -(MOOD_INSIGHT_DAYS - 1)));
-  const to = ctx.todayIso;
+  return moodPatternsBetween(
+    ctx,
+    iso(addDays(ctx.today, -(MOOD_INSIGHT_DAYS - 1))),
+    ctx.todayIso,
+  );
+}
+
+/** The patterns of the window [from, to] (a month that is over ends it earlier). */
+export async function moodPatternsBetween(
+  ctx: UserContext,
+  from: string,
+  to: string,
+): Promise<MoodPatterns> {
   const [entries, spent, byCategory, income, categories] = await Promise.all([
     listMoodEntries(ctx, { from, to }),
     paidExpensesByDay(ctx, from, to),

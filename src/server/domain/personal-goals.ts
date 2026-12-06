@@ -891,23 +891,15 @@ export type GoalsWeekActivity = {
 };
 
 /**
- * What the goals did in a week (the weekly review): steps done between the
- * instants `from` and `to` (local midnights, so no time zone in SQL), goals
- * completed from `start` to `end` and active goals due from `nextStart` to
- * `nextEnd`.
+ * Steps done between the instants `from` and `to` (local midnights, so no
+ * time zone in SQL) and goals completed from `start` to `end`, whatever the
+ * length of the interval (a week, a month).
  */
-export async function goalsWeekActivity(
+export async function goalsDoneBetween(
   ctx: UserContext,
-  range: {
-    from: Date;
-    to: Date;
-    start: string;
-    end: string;
-    nextStart: string;
-    nextEnd: string;
-  },
-): Promise<GoalsWeekActivity> {
-  const [steps, completed, deadlines] = await Promise.all([
+  range: { from: Date; to: Date; start: string; end: string },
+): Promise<Pick<GoalsWeekActivity, "steps" | "completed">> {
+  const [steps, completed] = await Promise.all([
     db
       .select({
         id: personalGoalSteps.id,
@@ -948,6 +940,34 @@ export async function goalsWeekActivity(
         ),
       )
       .orderBy(asc(personalGoals.completedOn)),
+  ]);
+  return {
+    steps: steps.flatMap((row) =>
+      row.doneAt ? [{ ...row, doneAt: row.doneAt }] : [],
+    ),
+    completed: completed.flatMap((row) =>
+      row.completedOn ? [{ ...row, completedOn: row.completedOn }] : [],
+    ),
+  };
+}
+
+/**
+ * What the goals did in a week (the weekly review): `goalsDoneBetween` and
+ * the active goals due from `nextStart` to `nextEnd`.
+ */
+export async function goalsWeekActivity(
+  ctx: UserContext,
+  range: {
+    from: Date;
+    to: Date;
+    start: string;
+    end: string;
+    nextStart: string;
+    nextEnd: string;
+  },
+): Promise<GoalsWeekActivity> {
+  const [done, deadlines] = await Promise.all([
+    goalsDoneBetween(ctx, range),
     db
       .select({
         id: personalGoals.id,
@@ -966,12 +986,7 @@ export async function goalsWeekActivity(
       .orderBy(asc(personalGoals.deadline)),
   ]);
   return {
-    steps: steps.flatMap((row) =>
-      row.doneAt ? [{ ...row, doneAt: row.doneAt }] : [],
-    ),
-    completed: completed.flatMap((row) =>
-      row.completedOn ? [{ ...row, completedOn: row.completedOn }] : [],
-    ),
+    ...done,
     deadlines: deadlines.flatMap((row) =>
       row.deadline ? [{ ...row, deadline: row.deadline }] : [],
     ),

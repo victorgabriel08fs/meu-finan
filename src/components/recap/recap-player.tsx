@@ -32,6 +32,12 @@ import {
   RECAP_SHIFT_PX,
   RECAP_SLIDE_MS,
 } from "./motion";
+import {
+  MoodSlide,
+  RoutineSlide,
+  SleepSlide,
+  SmallSlide,
+} from "./recap-assistant-slides";
 import { RecapFrame } from "./recap-frame";
 import {
   BiggestSlide,
@@ -179,6 +185,14 @@ function SlideView({
       return <ComparisonSlide slide={slide} />;
     case "budgets":
       return <BudgetsSlide slide={slide} />;
+    case "mood":
+      return <MoodSlide slide={slide} />;
+    case "sleep":
+      return <SleepSlide slide={slide} />;
+    case "small":
+      return <SmallSlide slide={slide} />;
+    case "routine":
+      return <RoutineSlide slide={slide} />;
     case "next":
       return <NextSlide slide={slide} />;
     case "outro":

@@ -6,7 +6,12 @@
  * them. Pure.
  */
 import type { ImpulsePattern } from "@/lib/finance/impulse-patterns";
-import { type PatternPart, partText } from "@/lib/mood/patterns-copy";
+import {
+  LAST_90_DAYS,
+  type PatternPart,
+  type PatternWindow,
+  partText,
+} from "@/lib/mood/patterns-copy";
 
 export const IMPULSE_TITLE = "Quando você gasta";
 export const IMPULSE_INTRO =
@@ -98,13 +103,14 @@ export type ImpulsePatternView = ImpulsePattern & { categoryName?: string };
 /** The sentence of a pattern, as text and values to format. */
 export function impulsePatternParts(
   pattern: ImpulsePatternView,
+  window: PatternWindow = LAST_90_DAYS,
 ): PatternPart[] {
   switch (pattern.kind) {
     case "late_night":
       return [
         "Você costuma fazer gastos pequenos tarde da noite: em ",
         { count: pattern.nights },
-        " noites dos últimos 90 dias, depois das 22h. Somaram ",
+        ` noites ${window.within}, depois das 22h. Somaram `,
         { money: pattern.totalCents },
         ".",
       ];
@@ -112,7 +118,7 @@ export function impulsePatternParts(
       return [
         "Às vezes os gastos pequenos vêm em sequência: em ",
         { count: pattern.days },
-        " dias dos últimos 90, foram 3 ou mais em menos de 2 horas.",
+        ` dias ${window.withinShort}, foram 3 ou mais em menos de 2 horas.`,
       ];
     case "category_timing":
       return [
@@ -149,8 +155,9 @@ export function impulsePatternParts(
 export function impulsePatternText(
   pattern: ImpulsePatternView,
   formatMoney: (cents: number) => string,
+  window: PatternWindow = LAST_90_DAYS,
 ): string {
-  return impulsePatternParts(pattern)
+  return impulsePatternParts(pattern, window)
     .map((part) => partText(part, formatMoney))
     .join("");
 }

@@ -42,6 +42,13 @@ export function weekRange(start: string): WeekRange {
   return { start, end: days[6] as string, days };
 }
 
+/** Every day from `start` to `end`, both included (a month's period). */
+export function dayRange(start: string, end: string): WeekRange {
+  const days: string[] = [];
+  for (let day = start; day <= end; day = shiftDay(day, 1)) days.push(day);
+  return { start, end, days };
+}
+
 export function currentWeekStart(todayIso: string): string {
   return weekStartOf(todayIso);
 }

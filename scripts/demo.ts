@@ -1376,6 +1376,34 @@ async function seedPersonalGoals(
 }
 
 /**
+ * Paid income and expenses of the month before the current one, so an account
+ * without the Assistente has a closed month for the Retrospectiva to tell.
+ */
+async function seedClosedMonth(
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+  accountId: string,
+  categoryIds: ReadonlyMap<string, string>,
+): Promise<void> {
+  const month = addMonths(ctx.today, -1);
+  for (const [kind, description, category, cents, day] of [
+    ["income", "Salário", "Salário", 450_000, 5],
+    ["expense", "Aluguel", "Moradia", 140_000, 6],
+    ["expense", "Supermercado", "Mercado", 28_900, 9],
+    ["expense", "Restaurante", "Restaurantes", 7_450, 12],
+    ["expense", "Farmácia", "Saúde", 3_980, 14],
+  ] as const) {
+    await createTransaction(ctx, {
+      kind,
+      amountCents: cents,
+      accountId,
+      categoryId: categoryIds.get(category) ?? null,
+      description,
+      occurredOn: iso(atDay(month.year, month.month, day)),
+    });
+  }
+}
+
+/**
  * Administração (doc 01 §11.9): besides Ana, the administrator, a regular
  * account with a little data of its own (Bruno, who accepted his invite a
  * while ago) and a pending invite (Carla), plus the activity that led there.
@@ -1475,6 +1503,7 @@ async function seedPeople(
       occurredOn: thisMonth(day),
     });
   }
+  await seedClosedMonth(brunoCtx, checking, brunoCategories);
   // Importar extrato turned off for Bruno only (a per-person flag), and the
   // notifications, the customizable Início and the non-business day alert
   // (off by default) on for Ana, so the demo shows them (and the text entry). The notification
@@ -1676,6 +1705,27 @@ async function seedPeople(
       updatedBy: admin.id,
       updatedAt: ago(0),
     })),
+  );
+
+  // A closed month too, so her Retrospectiva can be opened (no consent: the
+  // recap is the one of anyone without the Assistente).
+  const rafaCtx = await getUserContext(rafaId);
+  await seedClosedMonth(
+    rafaCtx,
+    await createAccount(rafaId, {
+      name: "Conta corrente",
+      type: "checking",
+      initialBalanceCents: 80_000,
+      color: "cat-3",
+    }),
+    new Map(
+      (
+        await db
+          .select({ id: categories.id, name: categories.name })
+          .from(categories)
+          .where(eq(categories.userId, rafaId))
+      ).map((row) => [row.name, row.id]),
+    ),
   );
 
   // Teo: the Assistente's flag and a consent to an older text, onboarding
