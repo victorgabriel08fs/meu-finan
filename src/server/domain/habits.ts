@@ -53,6 +53,7 @@ import {
   type HabitStats,
   type HabitWeek,
   habitCalendar,
+  habitPeriod,
   habitStats,
   habitWeek,
 } from "@/lib/habits/stats";
@@ -659,4 +660,52 @@ export async function habitsWeekProgress(
       }),
     }))
     .filter((habit) => habit.week.target > 0);
+}
+
+export type HabitPeriodProgress = {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  done: number;
+  target: number;
+};
+
+/**
+ * The active habits over [start, end] (a month's period, the monthly recap),
+ * in the person's order, only those with something planned. As
+ * `habitsWeekProgress`: each habit's current frequency, archived ones left
+ * out, so an old month may read a little differently from how it was.
+ */
+export async function habitsPeriodProgress(
+  ctx: UserContext,
+  range: { start: string; end: string },
+): Promise<HabitPeriodProgress[]> {
+  const active = await listHabits(ctx, { archived: false });
+  const checks = await loadChecks(
+    ctx,
+    active.map((habit) => habit.id),
+  );
+  return active.flatMap((habit) => {
+    const { done, target } = habitPeriod({
+      frequency: habit.frequency,
+      startsOn: habit.startsOn,
+      checks: checks.get(habit.id) ?? [],
+      today: ctx.todayIso,
+      from: range.start,
+      to: range.end,
+    });
+    return target > 0
+      ? [
+          {
+            id: habit.id,
+            name: habit.name,
+            icon: habit.icon,
+            color: habit.color,
+            done,
+            target,
+          },
+        ]
+      : [];
+  });
 }
