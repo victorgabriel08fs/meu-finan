@@ -163,15 +163,17 @@ export type ReminderNotificationType =
   (typeof REMINDER_NOTIFICATION_TYPES)[number];
 
 /**
- * The Assistente's notices, one per person per day each (repeats
- * ASSISTANT_REMINDERS of src/lib/notifications/assistant.ts: the schema
- * imports nothing from lib).
+ * The Assistente's notices: the ones of ASSISTANT_REMINDERS
+ * (src/lib/notifications/assistant.ts), one per person per day each, and the
+ * reminder of a habit at its hour (HABIT_TIME_NOTICE of habit-times.ts), up
+ * to three a day. Repeated here: the schema imports nothing from lib.
  */
 export const ASSISTANT_NOTIFICATION_TYPES = [
   "assistant_weekly_review",
   "assistant_mood",
   "assistant_habits",
   "assistant_journal",
+  "assistant_habit_time",
 ] as const;
 export type AssistantNotificationType =
   (typeof ASSISTANT_NOTIFICATION_TYPES)[number];

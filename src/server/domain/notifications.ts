@@ -3,9 +3,23 @@
 // reads and dismisses. The unique (user_id, dedupe_key) is what keeps each
 // one to once a day: `{evento}:{data local}`, claimed before sending. Every
 // function takes the person's id and filters by it, ids received included.
-import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  like,
+  sql,
+} from "drizzle-orm";
 import { ASSISTANT_REMINDERS } from "@/lib/notifications/assistant";
 import { REMINDER_EVENTS } from "@/lib/notifications/events";
+import {
+  HABIT_TIME_NOTICE,
+  habitTimeKeyHour,
+} from "@/lib/notifications/habit-times";
 import { db, type Executor } from "@/server/db/client";
 import {
   ASSISTANT_NOTIFICATION_TYPES,
@@ -38,19 +52,21 @@ export function reminderDedupeKey(
 
 /**
  * Reserves today's notice before it is sent. Null when it already exists:
- * sent earlier, or by a run going on at the same time.
+ * sent earlier, or by a run going on at the same time. The key is the
+ * type's and day's unless given (a habit's reminder keys by hour too).
  */
 export async function claimNotification(
   userId: string,
   payload: ReminderPayload | AssistantPayload,
   executor: Executor = db,
+  dedupeKey: string = reminderDedupeKey(payload.type, payload.date),
 ): Promise<string | null> {
   const [row] = await executor
     .insert(notifications)
     .values({
       userId,
       type: payload.type,
-      dedupeKey: reminderDedupeKey(payload.type, payload.date),
+      dedupeKey,
       payload,
     })
     .onConflictDoNothing({
@@ -113,6 +129,31 @@ export async function todaysAssistantKeys(
       ),
     );
   return new Set(rows.map((row) => row.dedupeKey));
+}
+
+/**
+ * The hours of the habit reminders the person already got on `date`
+ * (dismissed ones included: the row stays).
+ */
+export async function todaysHabitTimeHours(
+  userId: string,
+  date: string,
+  executor: Executor = db,
+): Promise<number[]> {
+  const rows = await executor
+    .select({ dedupeKey: notifications.dedupeKey })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        eq(notifications.type, HABIT_TIME_NOTICE),
+        like(notifications.dedupeKey, `${HABIT_TIME_NOTICE}:${date}:%`),
+      ),
+    );
+  return rows.flatMap((row) => {
+    const hour = habitTimeKeyHour(row.dedupeKey, date);
+    return hour === null ? [] : [hour];
+  });
 }
 
 /** Erases the Assistente's notices of the person (the revocation, with its `tx`). */

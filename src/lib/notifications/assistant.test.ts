@@ -24,6 +24,7 @@ import {
   slotUtcHour,
   WEEKLY_REVIEW_REMINDER_HOUR,
 } from "./assistant";
+import { HABIT_TIME_NOTICE } from "./habit-times";
 
 // Thursday 03/dec/2026; Saturday 05; Sunday 06.
 const THURSDAY = "2026-12-03";
@@ -152,7 +153,9 @@ describe("dueAssistantReminders", () => {
 
 describe("the rest of the rules", () => {
   it("knows its types, the same as the schema's", () => {
-    expect([...ASSISTANT_REMINDERS]).toEqual([...ASSISTANT_NOTIFICATION_TYPES]);
+    expect([...ASSISTANT_REMINDERS, HABIT_TIME_NOTICE]).toEqual([
+      ...ASSISTANT_NOTIFICATION_TYPES,
+    ]);
     expect(isAssistantReminder("assistant_mood")).toBe(true);
     expect(isAssistantReminder("weekly_summary")).toBe(false);
     expect(isAssistantReminder(3)).toBe(false);

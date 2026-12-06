@@ -4,7 +4,8 @@
  * on or off and the daily ones have an hour of their own; the crons of
  * /api/cron/assistant/[slot] run at each possible hour (vercel.json) and send
  * what is due by the person's own clock. The texts are fixed: never anything
- * the person recorded. Pure; "now" is always an argument.
+ * the person recorded. A habit's reminder at its own hour lives in
+ * habit-times.ts. Pure; "now" is always an argument.
  */
 import { TZDate } from "@date-fns/tz";
 import { dayOfWeek, parse } from "@/lib/finance/dates";

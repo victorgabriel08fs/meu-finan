@@ -18,6 +18,7 @@ import type {
 import type { NotificationPayload } from "@/server/db/schema/types";
 import { type AssistantReminder, isAssistantReminder } from "./assistant";
 import { isReminderEvent } from "./events";
+import { HABIT_TIME_NOTICE } from "./habit-times";
 
 /** Icons the sheet can draw (it maps each name to a Lucide icon). */
 export const NOTICE_ICONS = [
@@ -176,13 +177,15 @@ function reminderKind(
 
 type AssistantPayload = Extract<
   NotificationPayload,
-  { type: AssistantReminder }
+  { type: AssistantReminder | typeof HABIT_TIME_NOTICE }
 >;
 
 function isAssistantPayload(
   payload: NotificationPayload,
 ): payload is AssistantPayload {
-  return isAssistantReminder(payload.type);
+  return (
+    isAssistantReminder(payload.type) || payload.type === HABIT_TIME_NOTICE
+  );
 }
 
 /**
@@ -320,6 +323,12 @@ export const NOTICE_KINDS: Partial<Record<NotificationType, NoticeKind>> = {
     "cat-7",
     "assistente-diario",
     "Escrever",
+  ),
+  assistant_habit_time: assistantKind(
+    "list-checks",
+    "cat-3",
+    "assistente-habito-hora",
+    "Ver hábitos",
   ),
   share_invite: shareKind(
     "user-plus",

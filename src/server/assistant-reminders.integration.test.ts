@@ -312,3 +312,246 @@ describe("the Assistente's notices", () => {
     expect(row).toBeUndefined();
   });
 });
+
+describe("the habit reminders", () => {
+  // Saturday 05/dec/2026 in São Paulo (UTC-3); Manaus is UTC-4.
+  const at = (hour: number, minute = 30) =>
+    new Date(Date.UTC(2026, 11, 5, hour + 3, minute));
+  const NEW = ["joao", "karla", "lia"] as const;
+  const HABIT = "Remédio da pressão";
+
+  beforeAll(async () => {
+    const db = m.db;
+    const s = m.schema;
+    const { ensureOwnerDefaults } = await import("./db/seed-defaults");
+    await db
+      .insert(s.user)
+      .values(NEW.map((id) => ({ id, name: id, email: `${id}@exemplo.com` })));
+    for (const id of NEW) await ensureOwnerDefaults(id);
+    await db
+      .update(s.userSettings)
+      .set({ timezone: "America/Manaus" })
+      .where(eq(s.userSettings.userId, "karla"));
+    await db.insert(s.assistantConsents).values(
+      NEW.map((userId) => ({
+        userId,
+        version: ASSISTANT_CONSENT_VERSION,
+        grantedAt: new Date("2026-12-01T12:00:00Z"),
+      })),
+    );
+    await db.insert(s.featureFlagOverrides).values(
+      NEW.flatMap((userId) => [
+        { userId, key: "assistente_pessoal", enabled: true },
+        { userId, key: "notificacoes_push", enabled: true },
+      ]),
+    );
+    // Lia has the bell and no device.
+    await db
+      .insert(s.featureFlagOverrides)
+      .values({ userId: "lia", key: "central_notificacoes", enabled: true });
+    await db.insert(s.pushSubscriptions).values(
+      ["joao", "karla"].map((userId) => ({
+        userId,
+        endpoint: endpointOf(userId),
+        ...KEYS,
+      })),
+    );
+    // Every general notice off: only the habits' own reminders.
+    await db.insert(s.assistantReminders).values(
+      NEW.map((userId) => ({
+        userId,
+        weeklyReview: false,
+        mood: false,
+        journal: false,
+        habits: false,
+      })),
+    );
+  });
+
+  beforeEach(async () => {
+    const { inArray } = await import("drizzle-orm");
+    const ids = [...NEW, "carla", "davi", "ivo"];
+    await m.db
+      .delete(m.schema.habits)
+      .where(inArray(m.schema.habits.userId, ids));
+    await m.db
+      .delete(m.schema.notifications)
+      .where(inArray(m.schema.notifications.userId, ids));
+  });
+
+  async function habit(
+    userId: string,
+    reminderHour: number | null,
+    extra: Partial<typeof m.schema.habits.$inferInsert> = {},
+  ) {
+    const [row] = await m.db
+      .insert(m.schema.habits)
+      .values({
+        userId,
+        name: `${HABIT} ${reminderHour ?? "sem"} ${Math.random()}`.slice(0, 40),
+        icon: "pill",
+        color: "cat-2",
+        frequency: "daily",
+        startsOn: "2026-11-01",
+        reminderHour,
+        ...extra,
+      })
+      .returning({ id: m.schema.habits.id });
+    return row?.id ?? "";
+  }
+
+  const habitRows = async (userId: string) =>
+    (
+      await m.db
+        .select({
+          dedupeKey: m.schema.notifications.dedupeKey,
+          payload: m.schema.notifications.payload,
+        })
+        .from(m.schema.notifications)
+        .where(
+          and(
+            eq(m.schema.notifications.userId, userId),
+            eq(m.schema.notifications.type, "assistant_habit_time"),
+          ),
+        )
+    ).sort((a, b) => a.dedupeKey.localeCompare(b.dedupeKey));
+
+  it("sends at the hour, with fixed texts, once", async () => {
+    await habit("joao", 19);
+    await run(at(18));
+    expect(sentTo("joao")).toEqual([]);
+    const report = await run(at(19));
+    expect(sentTo("joao")).toEqual([
+      expect.objectContaining({
+        title: "Hora do seu hábito",
+        body: "Quando der, é só marcar por aqui.",
+        url: "/assistente/habitos",
+        tag: "assistente-habito-hora",
+      }),
+    ]);
+    expect(report.habitTimes.sent).toBe(1);
+    const rows = await habitRows("joao");
+    expect(rows.map((row) => row.dedupeKey)).toEqual([
+      "assistant_habit_time:2026-12-05:19",
+    ]);
+    expect(JSON.stringify([pushService.sent, rows])).not.toContain(HABIT);
+    // Only numbers in the report.
+    expect(JSON.stringify(report)).not.toContain('"joao"');
+    // The next run that hour, or the next hour: nothing new.
+    await run(at(19, 50));
+    await run(at(20));
+    expect(sentTo("joao")).toHaveLength(1);
+  });
+
+  it("nothing for a habit done today or not planned today", async () => {
+    const done = await habit("joao", 19);
+    await m.db
+      .insert(m.schema.habitChecks)
+      .values({ userId: "joao", habitId: done, day: "2026-12-05" });
+    // Mondays only.
+    await habit("joao", 19, { frequency: "weekdays", weekdays: 0b10 });
+    const report = await run(at(19));
+    expect(sentTo("joao")).toEqual([]);
+    expect(report.habitTimes.nothingToSend).toBeGreaterThanOrEqual(1);
+    expect(await habitRows("joao")).toEqual([]);
+  });
+
+  it("groups the habits due by then in one notice, under the latest hour", async () => {
+    await habit("joao", 14);
+    await habit("joao", 17);
+    await habit("joao", 20);
+    await run(at(17));
+    expect(sentTo("joao")).toEqual([
+      expect.objectContaining({
+        title: "Hora dos seus hábitos",
+        body: "São 2 para agora. Quando der, é só marcar por aqui.",
+      }),
+    ]);
+    expect((await habitRows("joao")).map((row) => row.dedupeKey)).toEqual([
+      "assistant_habit_time:2026-12-05:17",
+    ]);
+    await run(at(20));
+    expect(sentTo("joao").map((push) => push.title)).toEqual([
+      "Hora dos seus hábitos",
+      "Hora do seu hábito",
+    ]);
+  });
+
+  it("stops at three a day", async () => {
+    await habit("joao", 22);
+    await m.db.insert(m.schema.notifications).values(
+      [14, 17, 19].map((hour) => ({
+        userId: "joao",
+        type: "assistant_habit_time" as const,
+        dedupeKey: `assistant_habit_time:2026-12-05:${hour}`,
+        payload: {
+          type: "assistant_habit_time" as const,
+          date: "2026-12-05",
+          title: "Hora do seu hábito",
+          body: "Quando der, é só marcar por aqui.",
+          url: "/assistente/habitos",
+          amounts: false as const,
+        },
+      })),
+    );
+    const report = await run(at(22));
+    expect(sentTo("joao")).toEqual([]);
+    expect(report.habitTimes.capped).toBe(1);
+  });
+
+  it("follows the person's own clock (Manaus at 20h in Brasília is 19h)", async () => {
+    await habit("karla", 19);
+    await habit("karla", 20);
+    await run(at(20, 0));
+    expect(sentTo("karla")).toEqual([
+      expect.objectContaining({ title: "Hora do seu hábito" }),
+    ]);
+    expect((await habitRows("karla")).map((row) => row.dedupeKey)).toEqual([
+      "assistant_habit_time:2026-12-05:19",
+    ]);
+  });
+
+  it("keeps it in the bell without a device; gives it back when nobody got it", async () => {
+    await habit("lia", 14);
+    await habit("ivo", 14);
+    const report = await run(at(15));
+    expect(report.habitTimes.bellOnly).toBe(1);
+    expect(await habitRows("lia")).toHaveLength(1);
+    // Ivo's device fails and he has no bell.
+    expect(await habitRows("ivo")).toEqual([]);
+    expect(report.undelivered).toBeGreaterThanOrEqual(1);
+  });
+
+  it("never without notificacoes_push or a current consent", async () => {
+    await habit("carla", 14);
+    await habit("davi", 14);
+    await run(at(15));
+    expect(sentTo("carla")).toEqual([]);
+    expect(sentTo("davi")).toEqual([]);
+    expect(await habitRows("carla")).toEqual([]);
+    expect(await habitRows("davi")).toEqual([]);
+  });
+
+  it('goes with "Hábitos de hoje" under another tag, which leaves its habit out', async () => {
+    await m.db
+      .update(m.schema.assistantReminders)
+      .set({ habits: true, habitsHour: 21 })
+      .where(eq(m.schema.assistantReminders.userId, "joao"));
+    await habit("joao", 21);
+    // Only the habit with an hour pending: "Hábitos de hoje" has nothing.
+    await run(at(21));
+    expect(sentTo("joao").map((push) => push.tag)).toEqual([
+      "assistente-habito-hora",
+    ]);
+    await habit("joao", null);
+    await run(at(21, 45));
+    expect(sentTo("joao").map((push) => push.tag)).toEqual([
+      "assistente-habito-hora",
+      "assistente-habitos",
+    ]);
+    await m.db
+      .update(m.schema.assistantReminders)
+      .set({ habits: false })
+      .where(eq(m.schema.assistantReminders.userId, "joao"));
+  });
+});

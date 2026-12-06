@@ -13,6 +13,12 @@
 // the bell did not keep it, so the next run retries. The texts are fixed:
 // nothing the person recorded goes into a payload, a log or the report.
 //
+// A habit with a reminder hour of its own (src/lib/notifications/habit-times.ts)
+// gets its reminder in the same runs: only on the habit's days and while it
+// is unmarked today, at most one notice per run grouping every habit due by
+// then (keyed by the latest hour, so a late run makes up the earlier ones at
+// once), and at most three a day. "Hábitos de hoje" leaves those habits out.
+//
 // A revocation that commits while a run already holds the list of people may
 // still let one generic notice through: it shows only with the flag, and the
 // next revocation erases it.
@@ -26,17 +32,27 @@ import {
   localHourIn,
 } from "@/lib/notifications/assistant";
 import {
+  dueHabitTime,
+  HABIT_TIME_NOTICE,
+  HABIT_TIME_NOTICES_PER_DAY,
+  HABIT_TIME_URL,
+  habitTimeDedupeKey,
+  habitTimeMessage,
+} from "@/lib/notifications/habit-times";
+import {
   type AssistantReminderRecipient,
   assistantReminderPending,
   isAssistantReminderRecipient,
   listAssistantReminderRecipients,
 } from "@/server/domain/assistant-reminders";
 import { getUserContext, type UserContext } from "@/server/domain/context";
+import { habitTimeCandidates } from "@/server/domain/habits";
 import {
   claimNotification,
   releaseNotification,
   reminderDedupeKey,
   todaysAssistantKeys,
+  todaysHabitTimeHours,
 } from "@/server/domain/notifications";
 import { loadFlagsForUsers } from "@/server/flags";
 import { describeError } from "@/server/jobs/runner";
@@ -67,6 +83,15 @@ const PUSH_OPTIONS: Record<
   assistant_journal: { tag: "assistente-diario", ttlSeconds: 3 * HOUR_SECONDS },
 };
 
+/**
+ * A habit's reminder: a tag of its own (so it does not replace "Hábitos de
+ * hoje" on the device) and two hours of life, so it never arrives too late.
+ */
+const HABIT_TIME_PUSH = {
+  tag: "assistente-habito-hora",
+  ttlSeconds: 2 * HOUR_SECONDS,
+};
+
 /** job_runs details of the step: counts only. */
 export type AssistantRemindersReport = {
   /** People with the flags, a current consent, a notice on, a device or the bell. */
@@ -85,6 +110,15 @@ export type AssistantRemindersReport = {
   undelivered: number;
   /** Devices the push service said were gone (forgotten). */
   devicesRemoved: number;
+  /** The habit reminders (alreadySent, undelivered and errors count above). */
+  habitTimes: {
+    sent: number;
+    bellOnly: number;
+    /** A habit was due but the day's limit was reached. */
+    capped: number;
+    /** A habit's hour had come but it was done or not for today. */
+    nothingToSend: number;
+  };
   errors: number;
 };
 
@@ -101,6 +135,7 @@ function emptyReport(): AssistantRemindersReport {
     bellOnly: 0,
     undelivered: 0,
     devicesRemoved: 0,
+    habitTimes: { sent: 0, bellOnly: 0, capped: 0, nothingToSend: 0 },
     errors: 0,
   };
 }
@@ -148,8 +183,84 @@ async function sendOne(
   else report.undelivered += 1;
 }
 
+/**
+ * The habit reminder due now for one person, if any: every habit due by now
+ * in one notice, claimed under the latest hour's key.
+ */
+async function remindHabitTime(
+  ctx: UserContext,
+  localHour: number,
+  bell: boolean,
+  report: AssistantRemindersReport,
+): Promise<void> {
+  const candidates = await habitTimeCandidates(ctx);
+  const reached = candidates.filter((candidate) => candidate.hour <= localHour);
+  if (reached.length === 0) return;
+  const open = reached.filter(
+    (candidate) => candidate.dueToday && !candidate.doneToday,
+  );
+  if (open.length === 0) {
+    report.habitTimes.nothingToSend += 1;
+    return;
+  }
+  const sentHours = await todaysHabitTimeHours(ctx.userId, ctx.todayIso);
+  const due = dueHabitTime(candidates, { localHour, sentHours });
+  if (!due) {
+    // Otherwise every open habit was already in an earlier notice today.
+    const lastSent = Math.max(-1, ...sentHours);
+    if (
+      sentHours.length >= HABIT_TIME_NOTICES_PER_DAY &&
+      open.some((candidate) => candidate.hour > lastSent)
+    ) {
+      report.habitTimes.capped += 1;
+    }
+    return;
+  }
+  const message = habitTimeMessage(due.count);
+  const id = await claimNotification(
+    ctx.userId,
+    {
+      type: HABIT_TIME_NOTICE,
+      date: ctx.todayIso,
+      title: message.title,
+      body: message.body,
+      url: HABIT_TIME_URL,
+      amounts: false,
+    },
+    undefined,
+    habitTimeDedupeKey(ctx.todayIso, due.hour),
+  );
+  if (!id) {
+    report.alreadySent += 1;
+    return;
+  }
+  let delivered = false;
+  try {
+    const outcome = await sendPush(
+      ctx.userId,
+      {
+        title: message.title,
+        body: message.body,
+        url: HABIT_TIME_URL,
+        tag: HABIT_TIME_PUSH.tag,
+      },
+      {
+        ttlSeconds: HABIT_TIME_PUSH.ttlSeconds,
+        noticeId: bell ? id : undefined,
+      },
+    );
+    report.devicesRemoved += outcome.removed;
+    delivered = outcome.sent > 0;
+  } finally {
+    if (!delivered && !bell) await releaseNotification(id, ctx.userId);
+  }
+  if (delivered) report.habitTimes.sent += 1;
+  else if (bell) report.habitTimes.bellOnly += 1;
+  else report.undelivered += 1;
+}
+
 async function remindPerson(
-  { userId, settings }: AssistantReminderRecipient,
+  { userId, settings, hasHabitTimes }: AssistantReminderRecipient,
   bell: boolean,
   now: Date,
   report: AssistantRemindersReport,
@@ -157,12 +268,15 @@ async function remindPerson(
   try {
     // A new context per person: the per-request reads are keyed on it.
     const ctx = await getUserContext(userId, { now: now.getTime() });
+    const localHour = localHourIn(now.getTime(), ctx.timeZone);
     const due = dueAssistantReminders(settings, {
-      localHour: localHourIn(now.getTime(), ctx.timeZone),
+      localHour,
       todayIso: ctx.todayIso,
     });
-    if (due.length === 0) return;
-    const done = await todaysAssistantKeys(userId, ctx.todayIso);
+    const done =
+      due.length > 0
+        ? await todaysAssistantKeys(userId, ctx.todayIso)
+        : new Set<string>();
     for (const reminder of due) {
       if (done.has(reminderDedupeKey(reminder, ctx.todayIso))) {
         report.alreadySent += 1;
@@ -175,6 +289,17 @@ async function remindPerson(
         // Never the notice's type next to anything about the person.
         console.error(
           "[assistant-reminders] a notice failed for a person:",
+          describeError(error),
+        );
+      }
+    }
+    if (hasHabitTimes) {
+      try {
+        await remindHabitTime(ctx, localHour, bell, report);
+      } catch (error) {
+        report.errors += 1;
+        console.error(
+          "[assistant-reminders] a habit reminder failed for a person:",
           describeError(error),
         );
       }

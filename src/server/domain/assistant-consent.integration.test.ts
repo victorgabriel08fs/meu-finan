@@ -287,7 +287,7 @@ describe("counting and revoking", () => {
     const s = m.schema;
     const notice = (
       userId: string,
-      type: "assistant_mood" | "weekly_summary",
+      type: "assistant_mood" | "assistant_habit_time" | "weekly_summary",
     ) => ({
       userId,
       type,
@@ -309,6 +309,7 @@ describe("counting and revoking", () => {
         .insert(s.notifications)
         .values([
           notice(userId, "assistant_mood"),
+          notice(userId, "assistant_habit_time"),
           notice(userId, "weekly_summary"),
         ]);
     }
@@ -330,6 +331,7 @@ describe("counting and revoking", () => {
     expect(await typesOf("ana")).toEqual(["weekly_summary"]);
     expect(await settingsOf("ana")).toEqual([]);
     expect(await typesOf("bruno")).toEqual([
+      "assistant_habit_time",
       "assistant_mood",
       "weekly_summary",
     ]);
