@@ -110,7 +110,7 @@ export const FLAGS = {
     label: "Assistente pessoal",
     grammar: { gender: "masculine", plural: false },
     description:
-      "A área Assistente, com o humor do dia, os hábitos, as metas pessoais, o diário, a revisão da semana e como humor e hábitos se relacionam com os gastos, em acesso antecipado, com autorização específica na primeira abertura (revogável em Ajustes, que apaga os registros). Quando desligado, a área some da barra lateral, de Ajustes e do Início, as páginas respondem 404 e o servidor recusa as ações; os registros ficam guardados e a revogação continua em Ajustes.",
+      "A área Assistente, com o humor do dia, os hábitos, as metas pessoais, o diário, a revisão da semana, as partes do Assistente na Retrospectiva do mês e como humor e hábitos se relacionam com os gastos, em acesso antecipado, com autorização específica na primeira abertura (revogável em Ajustes, que apaga os registros). Quando desligado, a área some da barra lateral, de Ajustes e do Início, as páginas respondem 404 e o servidor recusa as ações; os registros ficam guardados e a revogação continua em Ajustes.",
     defaultValue: false,
     owner: "Assistente",
     since: "2026-12-02",

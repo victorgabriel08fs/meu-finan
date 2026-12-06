@@ -18,6 +18,7 @@ import {
 import { statementHref } from "@/components/transactions/statement-params";
 import { Button } from "@/components/ui/button";
 import { isBeforeFirstRecord } from "@/lib/reports/coverage";
+import { assistantRecapFor } from "@/server/assistant-recap";
 import { requireUser } from "@/server/dal";
 import { getUserContext, periodMonthOf } from "@/server/domain/context";
 import { closingRange } from "@/server/domain/month-closing";
@@ -113,7 +114,10 @@ async function Recap({
     );
   }
 
-  const recap = await monthRecap(ctx, range);
+  const [recap, assistant] = await Promise.all([
+    monthRecap(ctx, range),
+    assistantRecapFor(ctx, range),
+  ]);
   if (!recap) return null;
   const { closing } = recap;
 
@@ -155,9 +159,11 @@ async function Recap({
       userId={user.id}
       month={closing.month}
       kicker={recapKicker(closing.month)}
-      slides={buildRecapSlides(recap, {
-        minComparisonDiffCents: MONTH_COMPARISON_MIN_DIFF_CENTS,
-      })}
+      slides={buildRecapSlides(
+        recap,
+        { minComparisonDiffCents: MONTH_COMPARISON_MIN_DIFF_CENTS },
+        assistant,
+      )}
       closeHref={closingHref(closing.month)}
     />
   );
