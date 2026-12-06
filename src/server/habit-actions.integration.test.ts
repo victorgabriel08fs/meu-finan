@@ -207,6 +207,35 @@ describe("habit actions", () => {
     });
   });
 
+  it("save the reminder hour only among the offered ones, and only with consent", async () => {
+    const created = await m.actions.createHabitAction({
+      ...valid,
+      reminderHour: 19,
+    });
+    const id = created?.data?.id ?? "";
+    const ana = await m.context.getUserContext("ana");
+    expect((await m.habits.getHabit(ana, id))?.reminderHour).toBe(19);
+    const bad = await m.actions.updateHabitAction({
+      id,
+      ...valid,
+      reminderHour: 15 as never,
+    });
+    expect(bad?.validationErrors?.fieldErrors?.reminderHour?.[0]).toBe(
+      m.habits.HABIT_REMINDER_HOUR_INVALID,
+    );
+    expect(
+      (await m.actions.updateHabitAction({ id, ...valid, reminderHour: null }))
+        ?.data,
+    ).toBeDefined();
+    expect((await m.habits.getHabit(ana, id))?.reminderHour).toBeNull();
+    await m.db.delete(m.schema.assistantConsents);
+    expect(
+      (await m.actions.updateHabitAction({ id, ...valid, reminderHour: 20 }))
+        ?.serverError,
+    ).toBe(ASSISTANT_CONSENT_REQUIRED);
+    expect((await m.habits.getHabit(ana, id))?.reminderHour).toBeNull();
+  });
+
   it("validate the input with the messages in pt-BR", async () => {
     const fields = async (input: Record<string, unknown>) =>
       (

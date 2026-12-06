@@ -239,7 +239,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://seu-app/api/cron/daily
 
 ### Avisos do Assistente
 
-Além do cron diário, o `vercel.json` agenda `GET /api/cron/assistant/[slot]` nas horas que a pessoa pode escolher (14, 17, 19, 20, 21 e 22, horário de Brasília; o `slot` só valida a chamada). A cada execução, a rota envia o que já venceu no horário de cada pessoa e ainda não saiu, no máximo uma vez por aviso e por dia, e o que falhou sai na execução seguinte. A autenticação é a mesma (`Bearer <CRON_SECRET>`). Para testar no local: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/assistant/20`. Os crons só rodam em produção.
+Além do cron diário, o `vercel.json` agenda `GET /api/cron/assistant/[slot]` nas horas que a pessoa pode escolher (14, 17, 19, 20, 21 e 22, horário de Brasília; o `slot` só valida a chamada). A cada execução, a rota envia o que já venceu no horário de cada pessoa e ainda não saiu (inclusive os lembretes por hábito, no máximo 3 por dia), no máximo uma vez por aviso e por dia, e o que falhou sai na execução seguinte. A autenticação é a mesma (`Bearer <CRON_SECRET>`). Para testar no local: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/assistant/20`. Os crons só rodam em produção.
 
 ## Observabilidade
 

@@ -143,13 +143,59 @@ describe("who the crons remind", () => {
           mood: { on: true, hour: 20 },
         },
         hasDevice: true,
+        hasHabitTimes: false,
       },
       // No row: the defaults; no device.
       {
         userId: "fabi",
         settings: DEFAULT_ASSISTANT_REMINDER_SETTINGS,
         hasDevice: false,
+        hasHabitTimes: false,
       },
+    ]);
+  });
+
+  it("knows who has an active habit with a reminder hour, no one else's", async () => {
+    const s = m.schema;
+    const granted = new Date("2026-12-05T12:00:00Z");
+    await m.db.insert(s.assistantConsents).values(
+      ["ana", "fabi"].map((userId) => ({
+        userId,
+        version: ASSISTANT_CONSENT_VERSION,
+        grantedAt: granted,
+      })),
+    );
+    const habit = {
+      icon: "droplet",
+      color: "cat-1",
+      frequency: "daily",
+      startsOn: "2026-11-01",
+    } as const;
+    await m.db.insert(s.habits).values([
+      // Archived: no reminder.
+      {
+        ...habit,
+        userId: "fabi",
+        name: "Ler",
+        reminderHour: 19,
+        archivedAt: new Date(),
+      },
+      { ...habit, userId: "fabi", name: "Correr" },
+      // Bruno has no consent: his habit does not reach the list.
+      { ...habit, userId: "bruno", name: "Água", reminderHour: 19 },
+    ]);
+    const before = await m.reminders.listAssistantReminderRecipients();
+    expect(before.map((r) => [r.userId, r.hasHabitTimes])).toEqual([
+      ["ana", false],
+      ["fabi", false],
+    ]);
+    await m.db
+      .insert(s.habits)
+      .values({ ...habit, userId: "fabi", name: "Água", reminderHour: 20 });
+    const after = await m.reminders.listAssistantReminderRecipients();
+    expect(after.map((r) => [r.userId, r.hasHabitTimes])).toEqual([
+      ["ana", false],
+      ["fabi", true],
     ]);
   });
 
@@ -160,6 +206,7 @@ describe("who the crons remind", () => {
       userId: "ana",
       settings: DEFAULT_ASSISTANT_REMINDER_SETTINGS,
       hasDevice: true,
+      hasHabitTimes: false,
     };
     const flags = {
       ...defaultFlags(),
@@ -202,6 +249,17 @@ describe("who the crons remind", () => {
         flags,
       ),
     ).toBe(false);
+    // Every notice off, but a habit with a reminder hour.
+    expect(
+      isAssistantReminderRecipient(
+        {
+          ...recipient,
+          settings: { ...recipient.settings, weeklyReview: false },
+          hasHabitTimes: true,
+        },
+        flags,
+      ),
+    ).toBe(true);
   });
 });
 
@@ -255,6 +313,21 @@ describe("whether there is something to remind", () => {
     await m.db
       .insert(m.schema.habitChecks)
       .values({ userId: "ana", habitId: habit?.id ?? "", day: "2026-12-05" });
+    expect(await assistantReminderPending(ctx, "assistant_habits")).toBe(false);
+  });
+
+  it("the habits: one with a reminder hour of its own is left to it", async () => {
+    const { assistantReminderPending } = m.reminders;
+    const ctx = await ctxAt("ana", SATURDAY);
+    await m.db.insert(m.schema.habits).values({
+      userId: "ana",
+      name: "Beber água",
+      icon: "droplet",
+      color: "cat-1",
+      frequency: "daily",
+      startsOn: "2026-11-01",
+      reminderHour: 19,
+    });
     expect(await assistantReminderPending(ctx, "assistant_habits")).toBe(false);
   });
 

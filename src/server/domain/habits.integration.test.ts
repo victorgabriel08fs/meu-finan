@@ -335,3 +335,114 @@ describe("overview", () => {
     expect(today.pending).toBeLessThanOrEqual(today.habits.length);
   });
 });
+
+describe("the reminder hour", () => {
+  it("creates with an hour or without one, then changes, keeps and clears it", async () => {
+    await wipe("ana");
+    const withHour = await d.habits.createHabit(ana, {
+      ...input("Ler"),
+      reminderHour: 19,
+    });
+    const without = await d.habits.createHabit(ana, input("Correr"));
+    expect((await d.habits.getHabit(ana, withHour.id))?.reminderHour).toBe(19);
+    expect((await d.habits.getHabit(ana, without.id))?.reminderHour).toBeNull();
+
+    await d.habits.updateHabit(ana, withHour.id, {
+      ...input("Ler"),
+      reminderHour: 21,
+    });
+    expect((await d.habits.getHabit(ana, withHour.id))?.reminderHour).toBe(21);
+    // Left out (an old cached app): unchanged.
+    await d.habits.updateHabit(ana, withHour.id, input("Ler mais"));
+    expect(await d.habits.getHabit(ana, withHour.id)).toMatchObject({
+      name: "Ler mais",
+      reminderHour: 21,
+    });
+    await d.habits.updateHabit(ana, withHour.id, {
+      ...input("Ler mais"),
+      reminderHour: null,
+    });
+    expect(
+      (await d.habits.getHabit(ana, withHour.id))?.reminderHour,
+    ).toBeNull();
+  });
+
+  it("refuses an hour not offered, and the database one outside 0–23", async () => {
+    await expect(
+      d.habits.createHabit(ana, { ...input("Meditar"), reminderHour: 15 }),
+    ).rejects.toThrow(d.habits.HABIT_REMINDER_HOUR_INVALID);
+    const [mine] = await d.habits.listHabits(ana, { archived: false });
+    await expect(
+      d.habits.updateHabit(ana, mine.id, {
+        ...input(mine.name),
+        reminderHour: 7,
+      }),
+    ).rejects.toThrow(d.habits.HABIT_REMINDER_HOUR_INVALID);
+    await expect(
+      db.insert(schema.habits).values({
+        userId: "ana",
+        name: "Fora",
+        icon: "droplet",
+        color: "cat-1",
+        frequency: "daily",
+        startsOn: TODAY,
+        reminderHour: 24,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("never sets the hour of another person's habit", async () => {
+    const [mine] = await d.habits.listHabits(ana, { archived: false });
+    await expect(
+      d.habits.updateHabit(bruno, mine.id, {
+        ...input("Roubado"),
+        reminderHour: 20,
+      }),
+    ).rejects.toThrow(d.habits.HABIT_NOT_FOUND);
+  });
+
+  it("gives the job the active habits with an hour: hour and state only, the person's own", async () => {
+    await wipe("ana");
+    await wipe("bruno");
+    const water = await d.habits.createHabit(ana, {
+      ...input("Água"),
+      reminderHour: 14,
+    });
+    // Saturday is not a weekday of this one (Wednesday is).
+    await d.habits.createHabit(ana, {
+      ...input("Ler", { kind: "weekdays", days: [6] }),
+      reminderHour: 20,
+    });
+    await d.habits.createHabit(ana, input("Sem hora"));
+    const archived = await d.habits.createHabit(ana, {
+      ...input("Antigo"),
+      reminderHour: 17,
+    });
+    await d.habits.archiveHabit(ana, archived.id);
+    await d.habits.createHabit(bruno, {
+      ...input("Do Bruno"),
+      reminderHour: 22,
+    });
+    await d.habits.setHabitCheck(ana, {
+      habitId: water.id,
+      day: TODAY,
+      done: true,
+    });
+    const list = await d.habits.habitTimeCandidates(ana);
+    expect(list.sort((a, b) => a.hour - b.hour)).toEqual([
+      { hour: 14, dueToday: true, doneToday: true },
+      { hour: 20, dueToday: false, doneToday: false },
+    ]);
+    for (const candidate of list) {
+      expect(Object.keys(candidate).sort()).toEqual([
+        "doneToday",
+        "dueToday",
+        "hour",
+      ]);
+    }
+    expect(await d.habits.habitTimeCandidates(bruno)).toEqual([
+      { hour: 22, dueToday: true, doneToday: false },
+    ]);
+    await wipe("bruno");
+  });
+});

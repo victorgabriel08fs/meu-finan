@@ -11,6 +11,7 @@ import {
   type HabitFrequency,
   type Weekday,
 } from "@/lib/habits/rules";
+import { isHabitReminderHour } from "@/lib/notifications/habit-times";
 import { getUserContext } from "@/server/domain/context";
 import {
   archiveHabit,
@@ -20,6 +21,7 @@ import {
   HABIT_ICON_INVALID,
   HABIT_NAME_EMPTY,
   HABIT_NAME_LONG,
+  HABIT_REMINDER_HOUR_INVALID,
   HABIT_TIMES_INVALID,
   HABIT_WEEKDAYS_EMPTY,
   reorderHabits,
@@ -61,6 +63,13 @@ const habitFields = {
   icon: z.enum(HABIT_ICON_NAMES, { error: HABIT_ICON_INVALID }),
   color: z.enum(HABIT_COLORS, { error: HABIT_COLOR_INVALID }),
   frequency,
+  /** Null = no reminder; left out = unchanged on update. */
+  reminderHour: z
+    .number({ error: HABIT_REMINDER_HOUR_INVALID })
+    .int({ error: HABIT_REMINDER_HOUR_INVALID })
+    .refine(isHabitReminderHour, { error: HABIT_REMINDER_HOUR_INVALID })
+    .nullable()
+    .optional(),
 };
 
 function toFrequency(input: z.infer<typeof frequency>): HabitFrequency {

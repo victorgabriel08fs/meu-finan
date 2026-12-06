@@ -7,6 +7,11 @@ import {
   assistantReminderUrl,
 } from "./assistant";
 import {
+  HABIT_TIME_NOTICE,
+  HABIT_TIME_URL,
+  habitTimeMessage,
+} from "./habit-times";
+import {
   DISCREET_BODY,
   HOME_SUMMARY_HREF,
   payloadHasAmounts,
@@ -269,7 +274,7 @@ describe("the notices of the Assistente", () => {
         ...defaultFlags(),
         assistente_pessoal: true,
       }).filter((type) => type.startsWith("assistant_")),
-    ).toEqual([...ASSISTANT_REMINDERS]);
+    ).toEqual([...ASSISTANT_REMINDERS, HABIT_TIME_NOTICE]);
   });
 
   it("open their screen with their action, and keep the body in the privacy mode", () => {
@@ -293,5 +298,27 @@ describe("the notices of the Assistente", () => {
       });
     }
     expect(pushTagOf("assistant_journal")).toBe("assistente-diario");
+  });
+
+  it("render a habit's reminder from its fixed texts, with its own push tag", () => {
+    const payload: NotificationPayload = {
+      type: HABIT_TIME_NOTICE,
+      date: "2026-12-05",
+      ...habitTimeMessage(2),
+      url: HABIT_TIME_URL,
+      amounts: false,
+    };
+    expect(renderNotice(payload, { discreet: true })).toEqual({
+      icon: "list-checks",
+      tone: "cat-3",
+      title: "Hora dos seus hábitos",
+      body: "São 2 para agora. Quando der, é só marcar por aqui.",
+      href: "/assistente/habitos",
+      actions: [{ id: "open", label: "Ver hábitos" }],
+    });
+    expect(pushTagOf(HABIT_TIME_NOTICE)).toBe("assistente-habito-hora");
+    expect(pushTagOf(HABIT_TIME_NOTICE)).not.toBe(
+      pushTagOf("assistant_habits"),
+    );
   });
 });

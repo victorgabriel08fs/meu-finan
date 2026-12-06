@@ -26,6 +26,7 @@ import {
   HABIT_NAME_TAKEN,
   HABIT_NOT_FOUND,
   HABIT_ORDER_CHANGED,
+  HABIT_REMINDER_HOUR_INVALID,
   HABIT_TIMES_INVALID,
   HABIT_WEEKDAYS_EMPTY,
 } from "@/lib/habits/messages";
@@ -57,6 +58,10 @@ import {
   habitStats,
   habitWeek,
 } from "@/lib/habits/stats";
+import {
+  type HabitTimeCandidate,
+  isHabitReminderHour,
+} from "@/lib/notifications/habit-times";
 import { db, type Executor } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import { habitChecks, habits } from "@/server/db/schema";
@@ -77,6 +82,7 @@ export {
   HABIT_NAME_TAKEN,
   HABIT_NOT_FOUND,
   HABIT_ORDER_CHANGED,
+  HABIT_REMINDER_HOUR_INVALID,
   HABIT_TIMES_INVALID,
   HABIT_WEEKDAYS_EMPTY,
 } from "@/lib/habits/messages";
@@ -89,6 +95,8 @@ export type Habit = {
   frequency: HabitFrequency;
   startsOn: string;
   archived: boolean;
+  /** Local hour of its reminder; null = none. */
+  reminderHour: number | null;
 };
 
 export type HabitInput = {
@@ -96,6 +104,11 @@ export type HabitInput = {
   icon: HabitIconName;
   color: HabitColor;
   frequency: HabitFrequency;
+  /**
+   * One of HABIT_REMINDER_HOURS or null (no reminder). Left out: none on
+   * create, unchanged on update (an old cached app does not clear it).
+   */
+  reminderHour?: number | null;
 };
 
 const columns = {
@@ -108,6 +121,7 @@ const columns = {
   timesPerWeek: habits.timesPerWeek,
   startsOn: habits.startsOn,
   archivedAt: habits.archivedAt,
+  reminderHour: habits.reminderHour,
 };
 
 type HabitRow = {
@@ -120,6 +134,7 @@ type HabitRow = {
   timesPerWeek: number | null;
   startsOn: string;
   archivedAt: Date | null;
+  reminderHour: number | null;
 };
 
 function toHabit(row: HabitRow): Habit {
@@ -131,6 +146,7 @@ function toHabit(row: HabitRow): Habit {
     frequency: frequencyFromRow(row),
     startsOn: row.startsOn,
     archived: row.archivedAt !== null,
+    reminderHour: row.reminderHour,
   };
 }
 
@@ -166,6 +182,16 @@ function validSchedule(frequency: HabitFrequency) {
     throw new DomainError(HABIT_TIMES_INVALID);
   }
   return frequencyToRow(frequency);
+}
+
+function validReminderHour(
+  value: number | null | undefined,
+): number | null | undefined {
+  if (value === undefined || value === null) return value;
+  if (!isHabitReminderHour(value)) {
+    throw new DomainError(HABIT_REMINDER_HOUR_INVALID);
+  }
+  return value;
 }
 
 async function activeCount(ctx: UserContext, tx: Executor): Promise<number> {
@@ -254,6 +280,7 @@ export async function createHabit(
 ): Promise<{ id: string; name: string }> {
   const name = validName(input.name);
   const schedule = validSchedule(input.frequency);
+  const reminderHour = validReminderHour(input.reminderHour) ?? null;
   return withNameGuard(() =>
     db.transaction(async (tx) => {
       await lockPerson(ctx, tx);
@@ -271,6 +298,7 @@ export async function createHabit(
           icon: input.icon,
           color: input.color,
           ...schedule,
+          reminderHour,
           startsOn: ctx.todayIso,
           sortOrder: await nextSortOrder(ctx, tx),
         })
@@ -280,7 +308,7 @@ export async function createHabit(
   );
 }
 
-/** Changes name, icon, colour and frequency; the marks stay. */
+/** Changes name, icon, colour, frequency and reminder; the marks stay. */
 export async function updateHabit(
   ctx: UserContext,
   id: string,
@@ -288,6 +316,7 @@ export async function updateHabit(
 ): Promise<{ id: string; name: string }> {
   const name = validName(input.name);
   const schedule = validSchedule(input.frequency);
+  const reminderHour = validReminderHour(input.reminderHour);
   return withNameGuard(() =>
     db.transaction(async (tx) => {
       const [current] = await tx
@@ -301,7 +330,13 @@ export async function updateHabit(
       }
       await tx
         .update(habits)
-        .set({ name, icon: input.icon, color: input.color, ...schedule })
+        .set({
+          name,
+          icon: input.icon,
+          color: input.color,
+          ...schedule,
+          ...(reminderHour === undefined ? {} : { reminderHour }),
+        })
         .where(owned(ctx, id));
       return { id, name };
     }),
@@ -477,6 +512,42 @@ function summarize(
       today: ctx.todayIso,
     }),
   };
+}
+
+/**
+ * The active habits with a reminder hour, as the job wants them: the hour
+ * and today's state only, never the id or the name.
+ */
+export async function habitTimeCandidates(
+  ctx: UserContext,
+  executor: Executor = db,
+): Promise<HabitTimeCandidate[]> {
+  const rows = await executor
+    .select(columns)
+    .from(habits)
+    .where(
+      and(
+        eq(habits.userId, ctx.userId),
+        isNull(habits.archivedAt),
+        isNotNull(habits.reminderHour),
+      ),
+    );
+  const checks = await loadChecks(
+    ctx,
+    rows.map((row) => row.id),
+    executor,
+  );
+  return rows.flatMap((row) => {
+    if (row.reminderHour === null) return [];
+    const { stats } = summarize(ctx, toHabit(row), checks.get(row.id) ?? []);
+    return [
+      {
+        hour: row.reminderHour,
+        dueToday: stats.dueToday,
+        doneToday: stats.doneToday,
+      },
+    ];
+  });
 }
 
 export type HabitsOverview = {

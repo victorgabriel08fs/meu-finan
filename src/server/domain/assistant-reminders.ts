@@ -4,7 +4,7 @@
 // today. No texts here (src/lib/notifications/assistant.ts) and no sending
 // (src/server/assistant-reminders.ts). Every read takes the person's own id
 // or context; nothing is logged but counts.
-import { and, count, eq, isNull, or } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { Flags } from "@/lib/flags/registry";
 import { needsAssistantConsent } from "@/lib/legal/assistant-consent";
 import {
@@ -18,6 +18,7 @@ import { db, type Executor } from "@/server/db/client";
 import {
   assistantConsents,
   assistantReminders,
+  habits,
   pushSubscriptions,
   user,
 } from "@/server/db/schema";
@@ -79,12 +80,15 @@ export type AssistantReminderRecipient = {
   settings: AssistantReminderSettings;
   /** At least one device receives the person's notifications. */
   hasDevice: boolean;
+  /** At least one active habit has a reminder hour (habit-times.ts). */
+  hasHabitTimes: boolean;
 };
 
 /**
  * People with a current consent to the Assistente (not revoked, the current
  * text), blocked accounts left out, with their choice and whether a device
- * receives their notifications. The flags are checked by the caller
+ * receives their notifications and whether a habit of theirs has a reminder
+ * hour. The flags are checked by the caller
  * (isAssistantReminderRecipient), and sendPush checks notificacoes_push again.
  */
 export async function listAssistantReminderRecipients(): Promise<
@@ -121,39 +125,60 @@ export async function listAssistantReminderRecipients(): Promise<
       ...Object.values(settingsColumns),
     )
     .orderBy(assistantConsents.userId);
-  return rows
-    .filter(
-      (row) =>
-        !needsAssistantConsent({
-          version: row.version,
-          grantedAt: row.grantedAt,
-          revokedAt: null,
-        }),
-    )
-    .map((row) => ({
-      userId: row.userId,
-      // A left join without a row gives nulls: the defaults.
-      settings: resolveAssistantReminderSettings(
-        row.weeklyReview === null
-          ? null
-          : {
-              weeklyReview: row.weeklyReview,
-              mood: row.mood ?? false,
-              moodHour: row.moodHour ?? 0,
-              habits: row.habits ?? false,
-              habitsHour: row.habitsHour ?? 0,
-              journal: row.journal ?? false,
-              journalHour: row.journalHour ?? 0,
-            },
+  const current = rows.filter(
+    (row) =>
+      !needsAssistantConsent({
+        version: row.version,
+        grantedAt: row.grantedAt,
+        revokedAt: null,
+      }),
+  );
+  const withHabitTimes = await peopleWithHabitTimes(
+    current.map((row) => row.userId),
+  );
+  return current.map((row) => ({
+    userId: row.userId,
+    // A left join without a row gives nulls: the defaults.
+    settings: resolveAssistantReminderSettings(
+      row.weeklyReview === null
+        ? null
+        : {
+            weeklyReview: row.weeklyReview,
+            mood: row.mood ?? false,
+            moodHour: row.moodHour ?? 0,
+            habits: row.habits ?? false,
+            habitsHour: row.habitsHour ?? 0,
+            journal: row.journal ?? false,
+            journalHour: row.journalHour ?? 0,
+          },
+    ),
+    hasDevice: row.devices > 0,
+    hasHabitTimes: withHabitTimes.has(row.userId),
+  }));
+}
+
+/** Which of these people have an active habit with a reminder hour. */
+async function peopleWithHabitTimes(
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ userId: habits.userId })
+    .from(habits)
+    .where(
+      and(
+        inArray(habits.userId, [...userIds]),
+        isNull(habits.archivedAt),
+        isNotNull(habits.reminderHour),
       ),
-      hasDevice: row.devices > 0,
-    }));
+    );
+  return new Set(rows.map((row) => row.userId));
 }
 
 /**
  * Who the Assistente's notices go to: the flags assistente_pessoal and
- * notificacoes_push, at least one notice on, and a device or the bell
- * (central_notificacoes).
+ * notificacoes_push, at least one notice on or a habit with a reminder hour,
+ * and a device or the bell (central_notificacoes).
  */
 export function isAssistantReminderRecipient(
   recipient: AssistantReminderRecipient,
@@ -161,13 +186,14 @@ export function isAssistantReminderRecipient(
 ): boolean {
   if (!flags?.assistente_pessoal || !flags.notificacoes_push) return false;
   if (!recipient.hasDevice && !flags.central_notificacoes) return false;
-  return anyAssistantReminderOn(recipient.settings);
+  return anyAssistantReminderOn(recipient.settings) || recipient.hasHabitTimes;
 }
 
 /**
  * Whether there is something to remind today: the next week's focus not
  * chosen on a weekend (the Resumo's card asks for the review), no mood
- * today, a habit of today still unmarked, no page of the Diário today.
+ * today, a habit of today still unmarked (one with a reminder hour of its
+ * own is left to that reminder), no page of the Diário today.
  */
 export async function assistantReminderPending(
   ctx: UserContext,
@@ -187,7 +213,9 @@ export async function assistantReminderPending(
     case "assistant_mood":
       return (await getMoodEntry(ctx, ctx.todayIso)) === null;
     case "assistant_habits":
-      return (await habitsToday(ctx)).pending > 0;
+      return (await habitsToday(ctx)).habits.some(
+        (habit) => !habit.stats.doneToday && habit.reminderHour === null,
+      );
     case "assistant_journal":
       return (await getJournalEntry(ctx, ctx.todayIso)) === null;
   }

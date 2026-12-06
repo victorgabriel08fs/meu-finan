@@ -13,6 +13,7 @@ import { formatMoodAverage } from "@/lib/mood/levels";
 import type { HabitSummary } from "@/server/domain/habits";
 import { HabitCheckButton } from "./habit-check-button";
 import { HabitIcon } from "./habit-icon";
+import type { HabitReminderAccess } from "./habit-reminder-field";
 import { HabitSheet } from "./habit-sheet";
 import { HabitStreak } from "./habit-streak";
 import { HabitsTodayHeader } from "./habits-all-done";
@@ -34,6 +35,7 @@ export function HabitsTodayCard({
   habits,
   total,
   highlight,
+  reminders,
 }: {
   today: string;
   /** Today's habits, done ones included. */
@@ -41,10 +43,16 @@ export function HabitsTodayCard({
   /** Active habits, today's or not. */
   total: number;
   highlight: HabitMoodHighlight | null;
+  reminders: HabitReminderAccess | null;
 }) {
   return (
     <HabitChecksProvider today={today}>
-      <TodayCard habits={habits} total={total} highlight={highlight} />
+      <TodayCard
+        habits={habits}
+        total={total}
+        highlight={highlight}
+        reminders={reminders}
+      />
     </HabitChecksProvider>
   );
 }
@@ -53,10 +61,12 @@ function TodayCard({
   habits,
   total,
   highlight,
+  reminders,
 }: {
   habits: HabitSummary[];
   total: number;
   highlight: HabitMoodHighlight | null;
+  reminders: HabitReminderAccess | null;
 }) {
   const titleId = useId();
   const checks = useHabitChecks();
@@ -121,7 +131,12 @@ function TodayCard({
       ) : null}
       <Sheet open={sheet.isOpen} onOpenChange={sheet.onOpenChange}>
         {sheet.target ? (
-          <HabitSheet key={sheet.key} habit={null} onDone={sheet.close} />
+          <HabitSheet
+            key={sheet.key}
+            habit={null}
+            reminders={reminders}
+            onDone={sheet.close}
+          />
         ) : null}
       </Sheet>
     </Card>

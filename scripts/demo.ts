@@ -1176,6 +1176,8 @@ async function seedHabits(ctx: Awaited<ReturnType<typeof getUserContext>>) {
           timesPerWeek: null,
           sortOrder: 0,
           archivedAt: null,
+          // The habit with a reminder of its own (habit-times.ts).
+          reminderHour: 20,
         },
         {
           name: "Treinar",

@@ -1,7 +1,8 @@
 "use client";
 
-import { Award, CalendarCheck, Flame, Pencil } from "lucide-react";
+import { Award, Bell, CalendarCheck, Flame, Pencil } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
+import Link from "next/link";
 import { type ReactNode, useId } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { StatTile } from "@/components/app/stat-tile";
@@ -18,10 +19,15 @@ import {
 } from "@/lib/habits/labels";
 import { HABIT_CALENDAR_WEEKS, isScheduled } from "@/lib/habits/rules";
 import { habitCalendar } from "@/lib/habits/stats";
+import {
+  habitReminderRange,
+  isHabitReminderHour,
+} from "@/lib/notifications/habit-times";
 import type { HabitSummary } from "@/server/domain/habits";
 import { CheckMark, HabitCheckButton } from "./habit-check-button";
 import { habitDayLabel } from "./habit-day-strip";
 import { HabitIcon } from "./habit-icon";
+import type { HabitReminderAccess } from "./habit-reminder-field";
 import { HabitSheet, restoreHabit } from "./habit-sheet";
 import { HabitStreak } from "./habit-streak";
 import { moodDayLabel } from "./mood-levels-ui";
@@ -46,25 +52,32 @@ const ratioFormat = new Intl.NumberFormat("pt-BR", {
 export function HabitDetailView({
   today,
   habit,
+  reminders,
   children,
 }: {
   today: string;
   habit: HabitSummary;
+  /** Null without notifications: no reminder line, nor block in the sheet. */
+  reminders: HabitReminderAccess | null;
   /** The mood card (server-rendered). */
   children?: ReactNode;
 }) {
   return (
     <HabitChecksProvider today={today}>
-      <Detail habit={habit}>{children}</Detail>
+      <Detail habit={habit} reminders={reminders}>
+        {children}
+      </Detail>
     </HabitChecksProvider>
   );
 }
 
 function Detail({
   habit,
+  reminders,
   children,
 }: {
   habit: HabitSummary;
+  reminders: HabitReminderAccess | null;
   children?: ReactNode;
 }) {
   const streakId = useId();
@@ -93,6 +106,23 @@ function Detail({
           <span className="text-body text-fg">
             {frequencyLabel(habit.frequency)}
           </span>
+          {reminders && isHabitReminderHour(habit.reminderHour) ? (
+            <span className="flex flex-wrap items-center gap-x-1.5 text-caption text-fg-2">
+              <Bell aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
+              Lembrete: {habitReminderRange(habit.reminderHour)}
+              {reminders.hasDevice ? null : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <Link
+                    href="/ajustes/notificacoes"
+                    className="inline-flex min-h-11 items-center font-semibold text-primary"
+                  >
+                    ative as notificações para receber
+                  </Link>
+                </>
+              )}
+            </span>
+          ) : null}
           {habit.archived ? (
             <Badge className="self-start">Arquivado</Badge>
           ) : (
@@ -159,7 +189,12 @@ function Detail({
       {children}
       <Sheet open={sheet.isOpen} onOpenChange={sheet.onOpenChange}>
         {sheet.target ? (
-          <HabitSheet key={sheet.key} habit={habit} onDone={sheet.close} />
+          <HabitSheet
+            key={sheet.key}
+            habit={habit}
+            reminders={reminders}
+            onDone={sheet.close}
+          />
         ) : null}
       </Sheet>
     </>

@@ -5,6 +5,7 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { requireAssistant } from "@/server/assistant-gate";
 import { getUserContext } from "@/server/domain/context";
 import { habitsOverview } from "@/server/domain/habits";
+import { habitReminderAccess } from "@/server/habit-reminders";
 
 export const metadata: Metadata = { title: "Hábitos" };
 
@@ -25,7 +26,10 @@ export default function HabitosPage() {
 async function Habits() {
   const user = await requireAssistant();
   const ctx = await getUserContext(user.id);
-  const overview = await habitsOverview(ctx);
+  const [overview, reminders] = await Promise.all([
+    habitsOverview(ctx),
+    habitReminderAccess(user.id),
+  ]);
   return (
     <>
       <h2 className="sr-only">Hábitos</h2>
@@ -34,6 +38,7 @@ async function Habits() {
         active={overview.active}
         archived={overview.archived}
         limitReached={overview.limitReached}
+        reminders={reminders}
       />
     </>
   );

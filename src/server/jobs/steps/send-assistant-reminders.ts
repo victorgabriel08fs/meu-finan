@@ -29,8 +29,9 @@ function problems(report: AssistantRemindersReport): string[] {
 
 /**
  * The Assistente's notices due now (Revisão da semana, Humor do dia, Hábitos
- * de hoje, Diário), once a day each. A second run the same day sends only
- * what the first one left.
+ * de hoje, Diário), once a day each, and the habit reminders at their own
+ * hours (at most one per run and three a day). A second run sends only what
+ * the earlier ones left.
  */
 export const sendAssistantRemindersStep: JobStep = {
   name: "sendAssistantReminders",

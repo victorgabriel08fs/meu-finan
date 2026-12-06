@@ -1,0 +1,2 @@
+ALTER TABLE "habits" ADD COLUMN "reminder_hour" smallint;--> statement-breakpoint
+ALTER TABLE "habits" ADD CONSTRAINT "habits_reminder_hour_check" CHECK ("habits"."reminder_hour" is null or "habits"."reminder_hour" between 0 and 23);

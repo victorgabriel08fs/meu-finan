@@ -304,6 +304,7 @@ describe("exporting all of one's data", () => {
         color: "cat-1",
         frequency: "daily",
         startsOn: "2026-10-01",
+        reminderHour: 20,
       })
       .returning({ id: s.habits.id });
     await m.db.insert(s.habitChecks).values([
@@ -358,6 +359,7 @@ describe("exporting all of one's data", () => {
       expect(assistant?.habits).toEqual([
         expect.objectContaining({
           name: "Beber água",
+          reminderHour: 20,
           checkedDays: ["2026-10-01", "2026-10-02"],
         }),
       ]);

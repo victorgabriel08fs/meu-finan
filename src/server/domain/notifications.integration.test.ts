@@ -231,3 +231,63 @@ describe("recording", () => {
     expect(after?.dismissedAt).toBeNull();
   });
 });
+
+describe("the habit reminders", () => {
+  const payload = (date: string) =>
+    ({
+      type: "assistant_habit_time",
+      date,
+      title: "Hora do seu hábito",
+      body: "Quando der, é só marcar por aqui.",
+      url: "/assistente/habitos",
+      amounts: false,
+    }) as const;
+
+  it("claims under a key of its own: one per hour and day", async () => {
+    const { claimNotification, todaysHabitTimeHours } = m.domain;
+    const key = (hour: number) => `assistant_habit_time:2026-12-06:${hour}`;
+    const first = await claimNotification(
+      "ana",
+      payload("2026-12-06"),
+      m.db,
+      key(19),
+    );
+    expect(first).not.toBeNull();
+    expect(
+      await claimNotification("ana", payload("2026-12-06"), m.db, key(19)),
+    ).toBeNull();
+    expect(
+      await claimNotification("ana", payload("2026-12-06"), m.db, key(21)),
+    ).not.toBeNull();
+    expect((await todaysHabitTimeHours("ana", "2026-12-06")).sort()).toEqual([
+      19, 21,
+    ]);
+  });
+
+  it("lists the hours of the day and the person only, dismissed ones too", async () => {
+    const { claimNotification, dismissNotification, todaysHabitTimeHours } =
+      m.domain;
+    const id = await claimNotification(
+      "ana",
+      payload("2026-12-06"),
+      m.db,
+      "assistant_habit_time:2026-12-06:14",
+    );
+    await claimNotification(
+      "ana",
+      payload("2026-12-05"),
+      m.db,
+      "assistant_habit_time:2026-12-05:20",
+    );
+    await claimNotification(
+      "bruno",
+      payload("2026-12-06"),
+      m.db,
+      "assistant_habit_time:2026-12-06:22",
+    );
+    await dismissNotification("ana", id ?? "");
+    expect(await todaysHabitTimeHours("ana", "2026-12-06")).toEqual([14]);
+    expect(await todaysHabitTimeHours("bruno", "2026-12-06")).toEqual([22]);
+    expect(await todaysHabitTimeHours("bruno", "2026-12-05")).toEqual([]);
+  });
+});

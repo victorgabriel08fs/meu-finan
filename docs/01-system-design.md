@@ -735,9 +735,11 @@ create table habits (                  -- hábitos (flag assistente_pessoal); no
   times_per_week smallint,             -- 1..6; só em 'weekly'
   starts_on     date not null,         -- dia local da criação; nada antes conta
   sort_order    integer not null default 0,
+  reminder_hour smallint,              -- hora local do lembrete (horas dos crons do Assistente); null = sem
   archived_at   timestamptz,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
+  check (reminder_hour is null or reminder_hour between 0 and 23),
   unique (id, user_id)                 -- alvo da chave composta de habit_checks
   -- índice único parcial: nome sem caixa e sem acento entre os hábitos ativos
 );
@@ -854,6 +856,9 @@ create table assistant_reminders (   -- avisos do Assistente (flag assistente_pe
 -- Os avisos (`assistant_weekly_review`, `_mood`, `_habits`, `_journal`) usam texto constante, que não revela o que foi registrado,
 -- e vão ao sino (dedupe por pessoa, tipo e dia) e ao push (TTL de 3 h). Revogar a autorização apaga a linha e os avisos do sino.
 -- Exportar: entra no bloco `assistant` de prumo-dados.json.
+-- Lembrete por hábito (`assistant_habit_time`, `habits.reminder_hour`): texto constante, sem o nome do hábito. A cada execução, num só aviso,
+-- vai o que já venceu hoje (hora <= hora local, antes das 23h, hábito do dia e ainda não marcado), com chave `tipo:dia:hora` (uma por hora)
+-- e no máximo 3 por dia. O aviso geral `_habits` só conta os hábitos sem horário próprio.
 
 create table job_runs (
   id          uuid primary key,
