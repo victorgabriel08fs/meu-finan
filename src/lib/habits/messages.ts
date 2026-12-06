@@ -19,3 +19,4 @@ export const HABIT_ORDER_CHANGED =
   "Os hábitos mudaram enquanto você ordenava. Atualize a página e tente de novo.";
 export const HABIT_ICON_INVALID = "Escolha um ícone.";
 export const HABIT_COLOR_INVALID = "Escolha uma cor.";
+export const HABIT_REMINDER_HOUR_INVALID = "Escolha um dos horários da lista.";
