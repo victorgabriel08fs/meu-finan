@@ -645,9 +645,8 @@ test.describe("Ana, com o Assistente", () => {
       "href",
       /^\/retrospectiva\?mes=\d{4}-\d{2}$/,
     );
-    // Bug conhecido (relatado ao dev): tocar no link não navega a partir do
-    // Início; por isso o teste abre o endereço do link.
-    await page.goto((await link.getAttribute("href")) ?? "/retrospectiva");
+    await link.click();
+    await expect(page).toHaveURL(/\/retrospectiva\?mes=\d{4}-\d{2}$/);
     await expect(part(page)).toBeVisible({ timeout: 30_000 });
     await goToPart(page, "mood");
     await page.goto("/inicio");

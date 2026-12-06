@@ -62,6 +62,10 @@ export function RecapInvite({
     writeSeenMonth(userId, month);
     setOpen(false);
   };
+  // The Link leaves the page with the sheet still open: closing it first
+  // would step back over its history entry and undo the navigation
+  // (useBackToClose). The sheet unmounts with the page.
+  const openRecap = () => writeSeenMonth(userId, month);
 
   return (
     <Sheet
@@ -75,7 +79,7 @@ export function RecapInvite({
         footer={
           <div className="flex flex-col gap-2">
             <Button asChild size="lg" className="w-full">
-              <Link href={href} onClick={close}>
+              <Link href={href} onClick={openRecap}>
                 Ver a retrospectiva
               </Link>
             </Button>
