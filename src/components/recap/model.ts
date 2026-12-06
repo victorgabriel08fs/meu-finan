@@ -14,7 +14,12 @@ import {
 } from "@/components/transactions/statement-params";
 import { dayOfWeek, parse } from "@/lib/finance/dates";
 import { monthLabel, monthNameLabel, shortDateLabel } from "@/lib/format/date";
+import type { MoodLevel } from "@/lib/mood/levels";
+import type { PatternPart } from "@/lib/mood/patterns-copy";
+import type { PersonalGoalArea } from "@/lib/personal-goals/rules";
 import type { MonthRecap } from "@/server/domain/month-recap";
+import type { MonthAssistantRecap } from "@/server/domain/month-recap-assistant";
+import { buildAssistantSlides } from "./assistant-model";
 
 /**
  * The parts of the Retrospectiva (doc 02 §6.12) and every word on them, from
@@ -31,6 +36,10 @@ export type RecapSlideId =
   | "biggest"
   | "comparison"
   | "budgets"
+  | "mood"
+  | "sleep"
+  | "small"
+  | "routine"
   | "next"
   | "outro";
 
@@ -139,6 +148,80 @@ export type RecapSlide =
       href: string;
     }
   | {
+      id: "mood";
+      eyebrow: string;
+      title: string;
+      average: number;
+      /** The average rounded: the face of the part. */
+      level: MoodLevel;
+      averageLabel: string;
+      recordedLabel: string;
+      previous: string | null;
+      bars: {
+        level: MoodLevel;
+        label: string;
+        days: number;
+        daysLabel: string;
+        /** 0…1 of the level with most days. */
+        share: number;
+      }[];
+      pattern: PatternPart[] | null;
+      note: string | null;
+      href: string;
+    }
+  | {
+      id: "sleep";
+      eyebrow: string;
+      title: string;
+      minutes: number;
+      minutesLabel: string;
+      spoken: string;
+      nightsLabel: string;
+      /** value: the average over 5, for the ring. */
+      quality: { value: number; label: string };
+      energy: { value: number; label: string };
+      previous: string | null;
+      pattern: PatternPart[] | null;
+      note: string | null;
+      href: string;
+    }
+  | {
+      id: "small";
+      eyebrow: string;
+      title: string;
+      count: number;
+      countLabel: string;
+      totalCents: number;
+      limit: PatternPart[];
+      lines: { icon: "moon" | "repeat" | "mark"; text: string }[];
+      previous: string | null;
+      pattern: PatternPart[] | null;
+      note: string | null;
+      href: string;
+    }
+  | {
+      id: "routine";
+      eyebrow: string;
+      title: string;
+      habits: {
+        done: number;
+        target: number;
+        ratio: number;
+        sentence: string;
+        items: { name: string; icon: string; color: string; label: string }[];
+      } | null;
+      goals: {
+        completed: {
+          name: string;
+          area: PersonalGoalArea;
+          dateLabel: string;
+        }[];
+        more: string | null;
+        steps: string | null;
+      } | null;
+      href: string;
+    }
+  | {
       id: "next";
       title: string;
       lead: string;
@@ -195,17 +278,24 @@ export function buildRecapSlides(
     /** A category or the total "stayed the same" under this change (the server constant, passed in to keep the database out of the client bundle). */
     minComparisonDiffCents: number;
   },
+  /** The Assistente's parts (flag and consent checked on the server); null leaves the recap as it always was. */
+  assistant: MonthAssistantRecap | null = null,
 ): RecapSlide[] {
   const { closing, categories, biggest, days } = recap;
   const month = monthNameLabel(closing.month);
   const previousMonth = monthNameLabel(closing.previousMonth);
   const slides: RecapSlide[] = [];
 
+  const assistantSlides = assistant ? buildAssistantSlides(assistant) : [];
+
   slides.push({
     id: "intro",
     title: `${capitalize(month)} fechou`,
     range: recapRange(closing.start, closing.end),
-    lead: "Veja em 1 minuto como foi o seu mês.",
+    lead:
+      assistantSlides.length > 0
+        ? "Veja como foi o seu mês, no dinheiro e no dia a dia."
+        : "Veja em 1 minuto como foi o seu mês.",
   });
 
   slides.push({
@@ -413,6 +503,8 @@ export function buildRecapSlides(
       href: "/planejar/orcamentos",
     });
   }
+
+  slides.push(...assistantSlides);
 
   const { next } = closing;
   const subscriptions =
