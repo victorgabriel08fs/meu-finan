@@ -50,6 +50,13 @@ export const habits = pgTable(
     /** Local day of the creation. */
     startsOn: localDate("starts_on").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
+    /**
+     * Local hour (0–23) of the habit's reminder; null = no reminder. The
+     * hours offered (HABIT_REMINDER_HOURS) are checked by the action, so
+     * changing that list needs no migration; an hour no longer offered still
+     * reminds, and the sheet shows it as off (saving then clears it).
+     */
+    reminderHour: smallint("reminder_hour"),
     archivedAt: timestamptz("archived_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -60,6 +67,10 @@ export const habits = pgTable(
     check("habits_name_check", sql`char_length(${t.name}) between 1 and 40`),
     check("habits_frequency_check", oneOf(t.frequency, HABIT_FREQUENCY_KINDS)),
     check("habits_color_check", oneOf(t.color, HABIT_COLOR_TOKENS)),
+    check(
+      "habits_reminder_hour_check",
+      sql`${t.reminderHour} is null or ${t.reminderHour} between 0 and 23`,
+    ),
     check(
       "habits_schedule_check",
       sql`(${t.frequency} = 'daily' and ${t.weekdays} is null and ${t.timesPerWeek} is null)
