@@ -417,6 +417,34 @@ describe("exporting all of one's data", () => {
     }
   });
 
+  it("brings the expenses marked as impulse, only the person's, and the README says so", async () => {
+    const s = m.schema;
+    const [bruno] = await m.db
+      .select({ id: s.transactions.id })
+      .from(s.transactions)
+      .where(eq(s.transactions.userId, BRUNO.id));
+    await m.db.insert(s.impulseMarks).values([
+      { userId: ANA.id, transactionId: anaTxnId, impulse: true },
+      { userId: BRUNO.id, transactionId: bruno?.id ?? "", impulse: false },
+    ]);
+    try {
+      const data = await exportOf(ANA.id);
+      expect(data.assistant?.impulseMarks).toEqual([
+        expect.objectContaining({ transactionId: anaTxnId, impulse: true }),
+      ]);
+      expect(JSON.stringify(data.assistant)).not.toContain(bruno?.id ?? "x");
+      expect(m.exporter.EXPORTED_USER_TABLES).toContain("impulse_marks");
+      const ctx = await m.context.getUserContext(ANA.id, { now: Date.now() });
+      const { bytes } = await m.exporter.buildAccountDataArchive(ctx);
+      const readme = strFromU8(
+        unzipSync(bytes)["LEIA-ME.txt"] ?? new Uint8Array(),
+      );
+      expect(readme).toContain("os gastos que você marcou como impulso ou não");
+    } finally {
+      await m.db.delete(s.impulseMarks);
+    }
+  });
+
   it("brings records without a consent (portability) and the revoked consent alone", async () => {
     const s = m.schema;
     await m.db.insert(s.moodEntries).values({

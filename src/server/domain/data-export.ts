@@ -38,6 +38,7 @@ import {
   habitChecks,
   habits,
   imports,
+  impulseMarks,
   installmentPlans,
   journalEntries,
   moodEntries,
@@ -102,6 +103,7 @@ export const EXPORTED_USER_TABLES = [
   "assistant_reminders",
   "mood_entries",
   "sleep_entries",
+  "impulse_marks",
   "habits",
   "habit_checks",
   "personal_goals",
@@ -654,6 +656,16 @@ async function readAssistant(tx: Transaction, userId: string) {
     .from(sleepEntries)
     .where(eq(sleepEntries.userId, userId))
     .orderBy(sleepEntries.day);
+  const marks = await tx
+    .select({
+      transactionId: impulseMarks.transactionId,
+      impulse: impulseMarks.impulse,
+      createdAt: impulseMarks.createdAt,
+      updatedAt: impulseMarks.updatedAt,
+    })
+    .from(impulseMarks)
+    .where(eq(impulseMarks.userId, userId))
+    .orderBy(impulseMarks.createdAt, impulseMarks.transactionId);
   const habitRows = await tx
     .select(habitColumns)
     .from(habits)
@@ -721,6 +733,7 @@ async function readAssistant(tx: Transaction, userId: string) {
   const empty =
     moods.length === 0 &&
     sleep.length === 0 &&
+    marks.length === 0 &&
     habitRows.length === 0 &&
     goalRows.length === 0 &&
     journal.length === 0 &&
@@ -730,6 +743,7 @@ async function readAssistant(tx: Transaction, userId: string) {
     consent: consent ?? null,
     moods,
     sleep,
+    impulseMarks: marks,
     habits: habitRows.map((habit) => ({
       ...habit,
       checkedDays: checkedDays.get(habit.id) ?? [],

@@ -315,6 +315,56 @@ describe("weeklyReview", () => {
     expect(result.habits.habits).toEqual([]);
   });
 
+  it("highlights the late-night small expenses against the week before", async () => {
+    const { createAccount } = await import("./accounts");
+    const { getUserContext } = await import("./context");
+    await db
+      .insert(schema.user)
+      .values({ id: "dora", name: "Dora", email: "dora@exemplo.com" });
+    const { ensureOwnerDefaults } = await import("../db/seed-defaults");
+    await ensureOwnerDefaults("dora");
+    const accountId = await createAccount("dora", {
+      name: "Conta",
+      type: "checking",
+      initialBalanceCents: 0,
+    });
+    const at = (day: string, time: string) => new Date(`${day}T${time}-03:00`);
+    const days = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        new Date(Date.UTC(2026, 9, from + i)).toISOString().slice(0, 10),
+      );
+    // 18 daytime expenses in October, then two late nights this week.
+    const rows = [
+      ...days(1, 18).map((day) => [day, "12:00"] as const),
+      ["2026-11-30", "23:10"] as const,
+      ["2026-12-01", "22:40"] as const,
+    ];
+    await db.insert(schema.transactions).values(
+      rows.map(([day, time]) => ({
+        userId: "dora",
+        accountId,
+        kind: "expense" as const,
+        amountCents: -3_000,
+        description: "Lanche",
+        occurredOn: day,
+        createdAt: at(day, time),
+      })),
+    );
+    const dora = await getUserContext("dora", { now: NOW });
+    const result = await review.weeklyReview(dora, WEEK);
+    expect(result.highlights.map((h) => h.id)).toContain("late_nights_more");
+    expect(
+      result.highlights.find((h) => h.id === "late_nights_more")?.text,
+    ).toBe(
+      "Gastos pequenos tarde da noite em 2 noites, contra 0 na semana anterior.",
+    );
+    // Ana has no small expense at night: no such highlight.
+    const anaReview = await review.weeklyReview(ana, WEEK);
+    expect(anaReview.highlights.map((h) => h.id)).not.toContain(
+      "late_nights_more",
+    );
+  });
+
   it("is empty for someone who recorded nothing", async () => {
     const result = await review.weeklyReview(empty, WEEK);
     expect(result.isEmpty).toBe(true);

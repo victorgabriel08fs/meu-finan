@@ -65,6 +65,11 @@ async function expectGate(page: Page) {
       .getByText("As horas e a qualidade do sono e a energia de cada dia")
       .first(),
   ).toBeVisible();
+  await expect(
+    page
+      .getByText("Os gastos que você marcar como impulso, se quiser marcar")
+      .first(),
+  ).toBeVisible();
 }
 
 /** Ticks the box and authorizes; waits for the Resumo. */
@@ -283,6 +288,7 @@ test.describe("Ana, que autorizou", () => {
       kept.getByRole("listitem").filter({ hasText: label });
     await expect(row("Humor")).toContainText(/\d+ dias?/);
     await expect(row("Sono e energia")).toContainText(/\d+ noites?/);
+    await expect(row("Gastos marcados")).toContainText(/\d+ marcaç(ão|ões)/);
     await expect(row("Hábitos")).toContainText(/\d+ hábitos?/);
     await expect(row("Metas pessoais")).toContainText(/\d+ metas? pessoais?/);
     await expect(row("Diário")).toContainText(/\d+ páginas?/);

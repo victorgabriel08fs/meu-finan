@@ -18,7 +18,7 @@ export function dataReadme(
     "No JSON, “access” lista as passkeys, os aparelhos com notificações e as sessões que entraram na conta (com o IP de cada uma), e “adminActivity” a atividade registrada nela. “sharing” traz os grupos do Compartilhado, com o nome das pessoas e só as despesas, acertos e caixinhas em que você participa.",
     ...(assistant
       ? [
-          "“assistant” traz o que você registrou no Assistente: humor, sono e energia, hábitos, metas pessoais, diário e foco da semana, os avisos que você ligou e a data em que você autorizou.",
+          "“assistant” traz o que você registrou no Assistente: humor, sono e energia, hábitos, metas pessoais, diário e foco da semana, os gastos que você marcou como impulso ou não, os avisos que você ligou e a data em que você autorizou.",
         ]
       : []),
     "",

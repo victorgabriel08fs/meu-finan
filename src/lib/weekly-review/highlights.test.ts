@@ -11,6 +11,8 @@ const empty: WeekHighlightsInput = {
   previousMood: { average: null, recorded: 0 },
   sleep: { averageMinutes: null, recorded: 0 },
   previousSleep: { averageMinutes: null, recorded: 0 },
+  lateNights: null,
+  previousLateNights: null,
   goalsCompleted: [],
   stepsDone: 0,
   journalDays: 0,
@@ -160,5 +162,51 @@ describe("sleep highlights", () => {
         habits: { done: 7, target: 7 },
       }),
     ).toEqual(["habits_all", "steps_done", "sleep_more"]);
+  });
+});
+
+describe("late-night highlights", () => {
+  it("says more or fewer nights with small expenses late at night, neutrally", () => {
+    expect(
+      weekHighlights({ ...empty, lateNights: 3, previousLateNights: 1 }),
+    ).toEqual([
+      {
+        id: "late_nights_more",
+        tone: "neutral",
+        text: "Gastos pequenos tarde da noite em 3 noites, contra 1 na semana anterior.",
+      },
+    ]);
+    expect(
+      weekHighlights({ ...empty, lateNights: 1, previousLateNights: 4 }),
+    ).toEqual([
+      {
+        id: "late_nights_less",
+        tone: "neutral",
+        text: "Gastos pequenos tarde da noite em 1 noite, contra 4 na semana anterior.",
+      },
+    ]);
+  });
+
+  it("needs 2 nights and a change of 2, and enough data", () => {
+    expect(ids({ lateNights: 2, previousLateNights: 1 })).toEqual([]);
+    expect(ids({ lateNights: 1, previousLateNights: 0 })).toEqual([]);
+    expect(ids({ lateNights: 0, previousLateNights: 2 })).toEqual([
+      "late_nights_less",
+    ]);
+    expect(ids({ lateNights: 5, previousLateNights: null })).toEqual([]);
+    expect(ids({ lateNights: null, previousLateNights: 5 })).toEqual([]);
+  });
+
+  it("comes before the sleep and the Diário", () => {
+    expect(
+      ids({
+        sleep: { averageMinutes: 480, recorded: 4 },
+        previousSleep: { averageMinutes: 420, recorded: 4 },
+        lateNights: 4,
+        previousLateNights: 0,
+        journalDays: 4,
+        stepsDone: 1,
+      }),
+    ).toEqual(["steps_done", "late_nights_more", "sleep_more"]);
   });
 });

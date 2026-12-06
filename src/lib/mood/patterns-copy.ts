@@ -7,7 +7,35 @@
 import type { MoodPattern } from "@/lib/finance/mood-patterns";
 import { formatMoodAverage } from "./levels";
 
-export type PatternPart = string | { money: number } | { mood: number };
+export type PatternPart =
+  | string
+  | { money: number }
+  | { mood: number }
+  /** A count or an average of counts ("3,2"). */
+  | { count: number }
+  /** A word in semibold (a weekday, a category). */
+  | { strong: string };
+
+const countFormat = new Intl.NumberFormat("pt-BR", {
+  maximumFractionDigits: 1,
+});
+
+/** An average count with at most one decimal: 3.24 → "3,2", 3 → "3". */
+export function formatCountAverage(value: number): string {
+  return countFormat.format(value);
+}
+
+/** One part as plain text, money formatted by `formatMoney`. */
+export function partText(
+  part: PatternPart,
+  formatMoney: (cents: number) => string,
+): string {
+  if (typeof part === "string") return part;
+  if ("money" in part) return formatMoney(part.money);
+  if ("mood" in part) return formatMoodAverage(part.mood);
+  if ("count" in part) return formatCountAverage(part.count);
+  return part.strong;
+}
 
 export const PATTERNS_FOOTNOTE =
   "Padrões dos seus registros nos últimos 90 dias. Mostram o que anda junto, não o que causa o quê.";
@@ -117,12 +145,6 @@ export function patternText(
   categoryName?: string,
 ): string {
   return patternParts(pattern, categoryName)
-    .map((part) =>
-      typeof part === "string"
-        ? part
-        : "money" in part
-          ? formatMoney(part.money)
-          : formatMoodAverage(part.mood),
-    )
+    .map((part) => partText(part, formatMoney))
     .join("");
 }

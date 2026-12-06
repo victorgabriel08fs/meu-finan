@@ -5,10 +5,10 @@
  * hides them. Pure.
  */
 import type { SleepPattern } from "@/lib/finance/sleep-patterns";
-import { formatMoodAverage } from "@/lib/mood/levels";
 import {
   PATTERN_PERCENT_MAX,
   type PatternPart,
+  partText,
   wholePercent,
 } from "@/lib/mood/patterns-copy";
 
@@ -87,12 +87,6 @@ export function sleepPatternText(
   formatMoney: (cents: number) => string,
 ): string {
   return sleepPatternParts(pattern)
-    .map((part) =>
-      typeof part === "string"
-        ? part
-        : "money" in part
-          ? formatMoney(part.money)
-          : formatMoodAverage(part.mood),
-    )
+    .map((part) => partText(part, formatMoney))
     .join("");
 }

@@ -15,6 +15,7 @@ import {
   assistantReminders,
   habitChecks,
   habits,
+  impulseMarks,
   journalEntries,
   moodEntries,
   personalGoalSteps,
@@ -77,6 +78,7 @@ export async function grantAssistantConsent(
 export type AssistantDataCounts = {
   moodDays: number;
   sleepNights: number;
+  impulseMarks: number;
   habits: number;
   personalGoals: number;
   journalPages: number;
@@ -99,6 +101,11 @@ export async function assistantDataCounts(
         .select({ total: count() })
         .from(sleepEntries)
         .where(eq(sleepEntries.userId, userId)),
+    () =>
+      executor
+        .select({ total: count() })
+        .from(impulseMarks)
+        .where(eq(impulseMarks.userId, userId)),
     () =>
       executor
         .select({ total: count() })
@@ -131,6 +138,7 @@ export async function assistantDataCounts(
   const [
     moodDays,
     sleepNights,
+    markCount,
     habitCount,
     goalCount,
     journalPages,
@@ -139,6 +147,7 @@ export async function assistantDataCounts(
   return {
     moodDays: moodDays ?? 0,
     sleepNights: sleepNights ?? 0,
+    impulseMarks: markCount ?? 0,
     habits: habitCount ?? 0,
     personalGoals: goalCount ?? 0,
     journalPages: journalPages ?? 0,
@@ -153,7 +162,7 @@ export function hasAssistantData(counts: AssistantDataCounts): boolean {
 
 /**
  * Revokes the consent and erases the records of the Assistente: mood, sleep
- * and energy, habits
+ * and energy, the "Foi impulso" marks, habits
  * (and their marks), personal goals (and their steps), the Diário, the
  * weekly focus, the Assistente's notices and their settings, children first
  * (no reliance on cascades). Finances, financial
@@ -187,6 +196,7 @@ export async function revokeAssistantConsent(
     await tx.delete(personalGoals).where(eq(personalGoals.userId, userId));
     await tx.delete(moodEntries).where(eq(moodEntries.userId, userId));
     await tx.delete(sleepEntries).where(eq(sleepEntries.userId, userId));
+    await tx.delete(impulseMarks).where(eq(impulseMarks.userId, userId));
     await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
     await tx.delete(weeklyFocus).where(eq(weeklyFocus.userId, userId));
     await tx

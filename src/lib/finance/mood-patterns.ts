@@ -195,15 +195,29 @@ function shift(day: string, count: number): string {
 
 export type Thresholds = { ratio: number; diff: number };
 
+/** Shared with sleep-patterns.ts and impulse-patterns.ts. */
+export type SeriesPatternData = {
+  direction: SpendingDirection;
+  /** Average of the low group, not rounded. */
+  lowAverage: number;
+  /** Average of the high group, not rounded. */
+  highAverage: number;
+  /** (more − less) / less; null when the smaller average is 0. */
+  ratio: number | null;
+  lowDays: number;
+  highDays: number;
+};
+
 /**
- * Bad days against good days for one series of cents; null when any
- * threshold or the leave-one-out check fails. Shared with sleep-patterns.ts.
+ * The low group against the high group for one series of values per day;
+ * null when any threshold or the leave-one-out check fails. Shared with
+ * sleep-patterns.ts and impulse-patterns.ts.
  */
-export function comparedMoney(
+export function comparedSeries(
   low: readonly number[],
   high: readonly number[],
   thresholds: Thresholds,
-): (MoneyPatternData & { score: number }) | null {
+): (SeriesPatternData & { score: number }) | null {
   if (low.length < PATTERN_MIN_DAYS || high.length < PATTERN_MIN_DAYS) {
     return null;
   }
@@ -218,8 +232,8 @@ export function comparedMoney(
   const ratio = lessMean === 0 ? null : diff / lessMean;
   if (diff < thresholds.diff) return null;
   if (ratio !== null && ratio < thresholds.ratio) return null;
-  // Robust: without any single day, the side that spends more still does,
-  // by at least half of each threshold.
+  // Robust: without any single day, the side that has more still does, by
+  // at least half of each threshold.
   if (leaveOneOutDiff(more, less) < thresholds.diff / 2) return null;
   if (leaveOneOut(more, less, relative) < thresholds.ratio / 2) return null;
   const smaller = Math.min(low.length, high.length);
@@ -227,8 +241,8 @@ export function comparedMoney(
     ratio === null ? diff / thresholds.diff : ratio / thresholds.ratio;
   return {
     direction: onLow ? "more_on_low" : "more_on_high",
-    lowAverageCents: Math.round(lowMean),
-    highAverageCents: Math.round(highMean),
+    lowAverage: lowMean,
+    highAverage: highMean,
     ratio,
     lowDays: low.length,
     highDays: high.length,
@@ -236,8 +250,27 @@ export function comparedMoney(
   };
 }
 
+/**
+ * Bad days against good days for one series of cents; null when any
+ * threshold or the leave-one-out check fails. Shared with sleep-patterns.ts.
+ */
+export function comparedMoney(
+  low: readonly number[],
+  high: readonly number[],
+  thresholds: Thresholds,
+): (MoneyPatternData & { score: number }) | null {
+  const result = comparedSeries(low, high, thresholds);
+  if (!result) return null;
+  const { lowAverage, highAverage, ...rest } = result;
+  return {
+    ...rest,
+    lowAverageCents: Math.round(lowAverage),
+    highAverageCents: Math.round(highAverage),
+  };
+}
+
 /** |effect| / threshold, scaled down while the smaller group is short. */
-function confidence(multiple: number, smaller: number, minimum: number) {
+export function confidence(multiple: number, smaller: number, minimum: number) {
   return Math.min(multiple, 10) * Math.min(1, smaller / (2 * minimum));
 }
 
@@ -434,10 +467,7 @@ export function moodPatterns(input: MoodPatternsInput): MoodPattern[] {
   }
 
   // Weekdays: at most one, and only when both halves of the window agree.
-  const middle = shift(
-    from,
-    Math.floor(daysBetween(parse(from), parse(to)) / 2),
-  );
+  const middle = windowMiddle(from, to);
   const weekdays: MoodPattern[] = [];
   for (let weekday = 0; weekday <= 6; weekday += 1) {
     const on = (mood: { date: string }) =>
@@ -478,6 +508,11 @@ export function moodPatterns(input: MoodPatternsInput): MoodPattern[] {
   patterns.push(...byScore(weekdays).slice(0, 1));
 
   return byScore(patterns).slice(0, PATTERN_MAX);
+}
+
+/** The last day of the window's first half: halves agree or no pattern. */
+export function windowMiddle(from: string, to: string): string {
+  return shift(from, Math.floor(daysBetween(parse(from), parse(to)) / 2));
 }
 
 function mondayOf(day: string): string {

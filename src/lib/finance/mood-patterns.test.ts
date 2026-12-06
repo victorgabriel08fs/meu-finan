@@ -2,6 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, iso, parse } from "./dates";
 import {
+  comparedMoney,
+  comparedSeries,
   leaveOneOutDiff,
   type MoodPattern,
   type MoodPatternsInput,
@@ -9,6 +11,7 @@ import {
   moodPatterns,
   PATTERN_CATEGORY_MAX,
   PATTERN_MAX,
+  windowMiddle,
 } from "./mood-patterns";
 
 const TO = "2026-10-14";
@@ -312,5 +315,31 @@ describe("moodPatterns, validation", () => {
     expect(() =>
       moodPatterns(input({ spentByDay: new Map([[TO, -1]]) })),
     ).toThrow(RangeError);
+  });
+});
+
+describe("comparedSeries", () => {
+  it("keeps the averages unrounded; comparedMoney rounds them to cents", () => {
+    const low = [3, 3, 4, 3, 3, 4];
+    const high = [1, 1, 2, 1, 1, 1];
+    const thresholds = { ratio: 0.5, diff: 0.75 };
+    const series = comparedSeries(low, high, thresholds);
+    expect(series).toMatchObject({
+      direction: "more_on_low",
+      lowAverage: 20 / 6,
+      highAverage: 7 / 6,
+      lowDays: 6,
+      highDays: 6,
+    });
+    expect(comparedMoney(low, high, thresholds)).toMatchObject({
+      lowAverageCents: 3,
+      highAverageCents: 1,
+      ratio: series?.ratio,
+      score: series?.score,
+    });
+  });
+
+  it("splits the window in two halves", () => {
+    expect(windowMiddle("2026-07-08", "2026-10-05")).toBe("2026-08-21");
   });
 });

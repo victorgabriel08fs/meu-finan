@@ -874,6 +874,10 @@ describe("deleting an account", () => {
       sleepQuality: 2,
       energy: 2,
     });
+    // A "Foi impulso" mark of the Assistente (it goes with the account).
+    await m.db
+      .insert(s.impulseMarks)
+      .values({ userId: rui, transactionId: someTxn.id, impulse: true });
     // The Assistente's consent (it goes with the account).
     await m.db.insert(s.assistantConsents).values({
       userId: rui,

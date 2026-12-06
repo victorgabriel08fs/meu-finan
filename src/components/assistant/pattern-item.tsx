@@ -6,7 +6,11 @@ import type { ReactNode } from "react";
 import { CategoryIcon } from "@/components/finance/category-icon";
 import { Money } from "@/components/money/money";
 import { formatMoodAverage } from "@/lib/mood/levels";
-import { type PatternPart, patternParts } from "@/lib/mood/patterns-copy";
+import {
+  formatCountAverage,
+  type PatternPart,
+  patternParts,
+} from "@/lib/mood/patterns-copy";
 import type { MoodPatternItem } from "@/server/domain/mood-patterns";
 import {
   EASE_ENTER,
@@ -72,9 +76,18 @@ export function PatternRow({
         </strong>
       );
     }
+    if ("strong" in part) {
+      return (
+        <strong key={key} className="font-semibold text-fg">
+          {part.strong}
+        </strong>
+      );
+    }
     return (
       <strong key={key} className="font-semibold text-fg tabular-nums">
-        {formatMoodAverage(part.mood)}
+        {"mood" in part
+          ? formatMoodAverage(part.mood)
+          : formatCountAverage(part.count)}
       </strong>
     );
   });
