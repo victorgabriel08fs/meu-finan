@@ -149,6 +149,55 @@ export function habitWeek(input: HabitStatsInput & { monday: string }) {
   return weekOfHabit(input.frequency, start, done, input.monday);
 }
 
+export type HabitPeriod = { done: number; target: number };
+
+/**
+ * A habit over [from, to] (a month's period) by the rules of `habitStats`:
+ * nothing before the effective start. "Todo dia" and "Dias da semana": target
+ * = planned days of the interval, done = planned days marked. "N vezes por
+ * semana": for each week (Monday to Sunday) touching the interval, target =
+ * round(N × days of the week inside the interval / 7) and done = the marks
+ * inside it, at most that target, so a week cut by the month's border is
+ * proportional.
+ */
+export function habitPeriod(
+  input: HabitStatsInput & { from: string; to: string },
+): HabitPeriod {
+  const { frequency, today, to } = input;
+  const start = effectiveStartOf(input.startsOn, input.checks, today);
+  const from = input.from > start ? input.from : start;
+  if (from > to) return { done: 0, target: 0 };
+  const marked = new Set(
+    input.checks.filter((day) => day >= from && day <= to && day <= today),
+  );
+  if (frequency.kind !== "weekly") {
+    let done = 0;
+    let target = 0;
+    eachDay(from, to, (day) => {
+      if (!isScheduled(frequency, day)) return;
+      target += 1;
+      if (marked.has(day)) done += 1;
+    });
+    return { done, target };
+  }
+  const inScope = new Map<string, { days: number; marks: number }>();
+  eachDay(from, to, (day) => {
+    const monday = weekStartOf(day);
+    const week = inScope.get(monday) ?? { days: 0, marks: 0 };
+    week.days += 1;
+    if (marked.has(day)) week.marks += 1;
+    inScope.set(monday, week);
+  });
+  let done = 0;
+  let target = 0;
+  for (const week of inScope.values()) {
+    const weekTarget = Math.round((frequency.times * week.days) / 7);
+    target += weekTarget;
+    done += Math.min(week.marks, weekTarget);
+  }
+  return { done, target };
+}
+
 export function habitStats(input: HabitStatsInput): HabitStats {
   const { frequency, startsOn, today } = input;
   const start = effectiveStartOf(startsOn, input.checks, today);

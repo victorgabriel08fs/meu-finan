@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, iso, parse } from "@/lib/finance/dates";
 import type { HabitFrequency } from "./rules";
-import { habitCalendar, habitStats, habitWeek } from "./stats";
+import { habitCalendar, habitPeriod, habitStats, habitWeek } from "./stats";
 
 // Wednesday, 14 Oct 2026; the week runs from Monday the 12th.
 const TODAY = "2026-10-14";
@@ -312,6 +312,89 @@ describe("habitWeek", () => {
             done: result.done,
             target: result.target,
           }).toEqual(current);
+        },
+      ),
+    );
+  });
+});
+
+describe("habitPeriod", () => {
+  // October 2026: Thursday the 1st to Saturday the 31st.
+  const from = "2026-10-01";
+  const to = "2026-10-31";
+  const NOW = "2026-11-10";
+  const period = (
+    frequency: HabitFrequency,
+    checks: string[],
+    startsOn = "2026-09-01",
+    over: { from?: string; to?: string } = {},
+  ) =>
+    habitPeriod({
+      frequency,
+      startsOn,
+      checks,
+      today: NOW,
+      from: over.from ?? from,
+      to: over.to ?? to,
+    });
+  const octoberDays = (last: number) =>
+    Array.from(
+      { length: last },
+      (_, i) => `2026-10-${String(i + 1).padStart(2, "0")}`,
+    );
+
+  it("daily: every day is planned, the marks outside the interval do not count", () => {
+    expect(
+      period(daily, [...octoberDays(10), "2026-09-30", "2026-11-01"]),
+    ).toEqual({ done: 10, target: 31 });
+  });
+
+  it("weekdays: only the planned days", () => {
+    // 22 weekdays in October 2026; the 5th (Mon) is planned, the 3rd (Sat) is not.
+    expect(period(workdays, ["2026-10-05", "2026-10-03"])).toEqual({
+      done: 1,
+      target: 22,
+    });
+  });
+
+  it("weekly: proportional weeks at the borders, done never above target", () => {
+    // Weeks: 28/9 (4 days in October: round(3×4/7)=2), four full weeks of 3, and 26/10 (6 days: round(3×6/7)=3).
+    const result = period(thrice, [
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-03",
+      "2026-10-04",
+    ]);
+    // First week: 4 marks, target 2 → 2; target = 2 + 3×3 + 3 (weeks of 5, 12, 19, 26/10).
+    expect(result.target).toBe(2 + 3 + 3 + 3 + 3);
+    expect(result.done).toBe(2);
+  });
+
+  it("starts at the effective start: nothing before it", () => {
+    const result = period(daily, [], "2026-10-20");
+    expect(result).toEqual({ done: 0, target: 12 });
+  });
+
+  it("a mark before the start moves it back", () => {
+    expect(period(daily, ["2026-10-02"], "2026-10-20").target).toBe(30);
+  });
+
+  it("a habit that starts after the interval has no target", () => {
+    expect(period(daily, [], "2026-11-02")).toEqual({ done: 0, target: 0 });
+  });
+
+  it("keeps done within target", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(daily, workdays, thrice),
+        fc.array(fc.integer({ min: -5, max: 40 }), { maxLength: 40 }),
+        (frequency, offsets) => {
+          const checks = offsets.map((o) =>
+            iso(addDays(parse("2026-09-26"), o)),
+          );
+          const result = period(frequency, checks);
+          expect(result.done).toBeLessThanOrEqual(result.target);
+          expect(result.done).toBeGreaterThanOrEqual(0);
         },
       ),
     );
