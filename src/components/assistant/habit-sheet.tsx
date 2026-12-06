@@ -41,6 +41,11 @@ import {
 import type { Habit } from "@/server/domain/habits";
 import { HabitIcon } from "./habit-icon";
 import { HABIT_ICON_NAMES_PT } from "./habit-icons-ui";
+import {
+  type HabitReminderAccess,
+  HabitReminderField,
+  initialReminderHour,
+} from "./habit-reminder-field";
 
 const KIND_OPTIONS = [
   { value: "daily", label: "Todo dia" },
@@ -78,16 +83,20 @@ export async function restoreHabit(id: string, name: string, quiet = false) {
 }
 
 /**
- * "Novo hábito" / "Editar hábito": name, icon, colour and frequency. Editing
- * also archives (with "Desfazer") and deletes, after a confirmation that
- * replaces the form in place.
+ * "Novo hábito" / "Editar hábito": name, icon, colour, frequency and, with
+ * notifications, the reminder's hour. Editing also archives (with
+ * "Desfazer") and deletes, after a confirmation that replaces the form in
+ * place.
  */
 export function HabitSheet({
   habit,
+  reminders,
   onDone,
   onSaved,
 }: {
   habit: Habit | null;
+  /** Null: no reminder block, and the hour saved stays as it is. */
+  reminders: HabitReminderAccess | null;
   onDone: () => void;
   /** After creating or saving: the screen highlights the row. */
   onSaved?: (id: string) => void;
@@ -108,6 +117,7 @@ export function HabitSheet({
   return (
     <FormContent
       habit={habit}
+      reminders={reminders}
       swap={swap}
       onDone={onDone}
       onSaved={onSaved}
@@ -121,12 +131,14 @@ export function HabitSheet({
 
 function FormContent({
   habit,
+  reminders,
   swap,
   onDone,
   onSaved,
   onDelete,
 }: {
   habit: Habit | null;
+  reminders: HabitReminderAccess | null;
   swap: boolean;
   onDone: () => void;
   onSaved?: (id: string) => void;
@@ -147,6 +159,9 @@ function FormContent({
   );
   const [times, setTimes] = useState(
     initial.kind === "weekly" ? initial.times : 3,
+  );
+  const [reminderHour, setReminderHour] = useState<number | null>(
+    initialReminderHour(habit?.reminderHour),
   );
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState<"save" | "archive" | null>(null);
@@ -181,6 +196,7 @@ function FormContent({
       icon: icon as HabitIconName,
       color: color as HabitColor,
       frequency: frequency(),
+      ...(reminders ? { reminderHour } : {}),
     };
     setPending("save");
     try {
@@ -456,6 +472,13 @@ function FormContent({
             </div>
           ) : null}
         </div>
+        {reminders ? (
+          <HabitReminderField
+            value={reminderHour}
+            onChange={setReminderHour}
+            hasDevice={reminders.hasDevice}
+          />
+        ) : null}
       </form>
     </SheetContent>
   );

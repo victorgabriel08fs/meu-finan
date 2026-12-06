@@ -12,6 +12,7 @@ import { HABIT_LIMIT } from "@/lib/habits/messages";
 import type { Habit, HabitSummary } from "@/server/domain/habits";
 import { HabitIcon } from "./habit-icon";
 import { HabitOrderSheet } from "./habit-order-sheet";
+import type { HabitReminderAccess } from "./habit-reminder-field";
 import { HabitRow } from "./habit-row";
 import { HabitSheet, restoreHabit } from "./habit-sheet";
 import {
@@ -40,11 +41,14 @@ export function HabitsList({
   active,
   archived,
   limitReached,
+  reminders,
 }: {
   today: string;
   active: HabitSummary[];
   archived: Habit[];
   limitReached: boolean;
+  /** Null without notifications: the sheet has no reminder block. */
+  reminders: HabitReminderAccess | null;
 }) {
   const reduce = useReducedMotion() === true;
   const sheet = useSheetTarget<SheetTarget>();
@@ -199,6 +203,7 @@ export function HabitsList({
           <HabitSheet
             key={sheet.key}
             habit={sheet.target.habit}
+            reminders={reminders}
             onDone={sheet.close}
             onSaved={highlight}
           />

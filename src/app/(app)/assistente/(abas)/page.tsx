@@ -26,6 +26,7 @@ import { moodPatternsOf } from "@/server/domain/mood-patterns";
 import { personalGoalsHub } from "@/server/domain/personal-goals";
 import { getSleepEntry, lastSleepMinutes } from "@/server/domain/sleep";
 import { weeklyFocusHub } from "@/server/domain/weekly-review";
+import { habitReminderAccess } from "@/server/habit-reminders";
 
 export const metadata: Metadata = { title: "Assistente" };
 
@@ -62,6 +63,7 @@ async function Assistant() {
     weekFocus,
     sleep,
     sleepDefault,
+    reminders,
   ] = await Promise.all([
     getMoodEntry(ctx, ctx.todayIso),
     moodSpendingInsight(ctx),
@@ -74,6 +76,7 @@ async function Assistant() {
     weeklyFocusHub(ctx),
     getSleepEntry(ctx, ctx.todayIso),
     lastSleepMinutes(ctx),
+    habitReminderAccess(user.id),
   ]);
   const due = habitsDueToday(overview.active);
   const highlight = pickHabitMoodHighlight(
@@ -125,6 +128,7 @@ async function Assistant() {
                 }
               : null
           }
+          reminders={reminders}
         />
         <NextStepsCard
           today={ctx.todayIso}
