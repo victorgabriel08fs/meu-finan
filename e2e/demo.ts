@@ -57,6 +57,8 @@ export async function setTips(page: Page, on: boolean): Promise<void> {
  */
 export const LIA_EMAIL = "lia@meu-finan.local";
 export const LIA_PASSWORD = "meu-finan-lia";
+/** Lia's unlock PIN (scripts/demo.ts stores it). */
+export const LIA_PIN = "731946";
 
 /**
  * The month name ("novembro") of a `YYYY-MM`, as the screens write it in
