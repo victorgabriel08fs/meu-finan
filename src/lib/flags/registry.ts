@@ -119,7 +119,7 @@ export const FLAGS = {
     label: "Bloqueio por inatividade",
     grammar: { gender: "masculine", plural: false },
     description:
-      "Pede passkey ou senha quando o app fica sem uso pelo tempo escolhido em Ajustes › Segurança (15 minutos por padrão). Quando desligado, a sessão segue aberta como antes, o servidor não bloqueia e a escolha do tempo some.",
+      "Pede o PIN (ou a passkey ou a senha) quando o app fica sem uso pelo tempo escolhido em Ajustes › Segurança (15 minutos por padrão; a pessoa pode escolher Nunca). Quando desligado, a sessão segue aberta como antes, o servidor não bloqueia e o card Bloqueio automático some.",
     defaultValue: false,
     owner: "Segurança",
     since: "2026-12-03",
