@@ -29,12 +29,14 @@ Da auditoria de 16/11/2026 (`docs/04-seguranca.md`), para o beta em dezembro de 
 A tarefa foi entregue em 03/12/2026 (ver "Entregue"). Fica para depois:
 
 - **Capa de privacidade** ao ir para o segundo plano (esconder a tela no seletor de apps, como os bancos).
-- **Aviso antes de bloquear** e **PIN próprio** do app.
+- **Aviso antes de bloquear**.
+- **Desbloqueio por biometria local** (WebAuthn sem criar sessão nova) e **PIN por aparelho** (hoje o PIN é da conta, vale em todos os aparelhos).
+- **PIN com mais de 6 dígitos** ou alfanumérico.
 - **`last_active_at` em "Sessões ativas"** (Ajustes) e na lista de Usuários da Administração.
 - **Novidade** sobre o bloqueio, com `when: { flag: "bloqueio_inatividade" }`, ao ligar a flag para todos.
 - **Google com reautenticação forçada** no desbloqueio (hoje "Sair" e entrar pelo Google não prova nada se o navegador está logado nele) e TOTP.
 - **Bloqueio pela camada em `/aceitar-termos`**: a página não tem dado; o portão do servidor já cobre.
-- **Camada e Nova transação**: ao desbloquear pela camada, a folha "Nova transação" aberta fecha (e2e `desbloquear pela camada mantém a Nova transação aberta…` falha: bug para o `dev`).
+- **Camada e Nova transação**: o e2e `desbloquear pela camada mantém a Nova transação aberta…` passa desde a versão 0.28.0 (conferido com o PIN e com a senha); o bug anotado antes não se repete.
 
 ## S8. Observabilidade: o que ficou de fora
 
@@ -253,6 +255,14 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 - **Troca de mês** mostra o skeleton por um instante (aceito pelo dono, doc 02 §5.17).
 
 ## Entregue
+
+### Bloqueio com PIN (versão 0.28.0) — 08/12/2026
+
+- [x] Tempos do Bloqueio automático: 1 min, 5 min, 15 min, 30 min, 1 hora, 4 horas e Nunca (chips; "Nunca" desliga o bloqueio só para a pessoa). Migração `0033` (`user_pin` e o `check` de `idle_lock_minutes`, com 0 = Nunca).
+- [x] PIN de 6 números por conta (scrypt, sal e pepper do `BETTER_AUTH_SECRET`; PINs óbvios recusados). Desbloquear com o PIN mantém a mesma sessão e não renova o frescor do login. 5 erros por pessoa bloqueiam o PIN até um login; "Esqueci o PIN" leva à passkey ou à senha e a "Crie um PIN novo". Redefinição de acesso e `/recuperar` apagam o PIN.
+- [x] Ajustes › Segurança: criar, trocar (PIN atual conferido no 1º passo) e remover; criar sem o atual exige login nas últimas 24 horas. Dica `seguranca-pin-desbloqueio`.
+- [x] Testes: unitários (`pin`, `pin-hash`, `idle-lock`, `recent-sign-in`, `pin-pad`, `unlock-panel`), integração (`idle-lock-pin.integration.test.ts`; `admin.integration.test.ts` para o PIN apagado) e e2e (`e2e/bloqueio-pin.spec.ts`; `bloqueio-inatividade.spec.ts` adaptado). A Lia da demo tem o PIN 731946.
+- Fica de fora: ver "S13. Bloqueio por inatividade: o que ficou de fora" (biometria local, PIN por aparelho, PIN longo, novidade ao ligar para todos).
 
 ### Bloqueio por inatividade (versão 0.18.0) — 03/12/2026
 
