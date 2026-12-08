@@ -47,7 +47,7 @@ async function Unlock({
     redirect(`/entrar?voltar=${encodeURIComponent(returnTo)}`);
   }
   if (state.status === "active") redirect(returnTo);
-  const { user, minutes, hasPasskey } = state;
+  const { user, minutes, hasPasskey, pin } = state;
   return (
     <UnlockPanel
       variant="page"
@@ -56,6 +56,7 @@ async function Unlock({
       email={user.email}
       minutes={minutes}
       hasPasskey={hasPasskey}
+      pin={pin}
       google={await canUnlockWithGoogle(user.id)}
       returnTo={returnTo}
       initialError={socialSignInErrorMessage(

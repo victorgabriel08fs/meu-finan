@@ -28,7 +28,20 @@ import {
 } from "@/lib/auth/social";
 import { authClient } from "@/lib/auth-client";
 import { idleLockLabel, unlockPath } from "@/lib/security/idle-lock";
+import {
+  PIN_MISMATCH_MESSAGE,
+  PIN_WEAK_MESSAGE,
+  type PinStatus,
+  pinBlockedMessage,
+  pinThrottledMessage,
+  pinWeakness,
+  pinWrongMessage,
+} from "@/lib/security/pin";
 import { cn } from "@/lib/utils";
+import {
+  setPinAction,
+  unlockWithPinAction,
+} from "@/server/actions/session-lock";
 import {
   EASE_STANDARD,
   ICON_ENTER_SCALE,
@@ -36,13 +49,34 @@ import {
   ICON_UNLOCK_SCALE,
   REDUCED_FADE_MS,
 } from "./motion";
+import { PinPad } from "./pin-pad";
 
 export const WRONG_PASSWORD = "Senha incorreta.";
 export const EMPTY_PASSWORD = "Digite a senha.";
 export const PASSKEY_FAILED =
   "Não foi possível confirmar com a passkey. Tente de novo.";
+export const PIN_UNLOCK_FAILED = "Não foi possível desbloquear. Tente de novo.";
+export const PIN_SAVE_FAILED = "Não foi possível criar o PIN. Tente de novo.";
 
-type Pending = "passkey" | "password" | "google" | "sign-out" | null;
+type Pending =
+  | "passkey"
+  | "password"
+  | "google"
+  | "sign-out"
+  | "pin"
+  | "new-pin"
+  | null;
+
+/**
+ * pin: the PIN pad (the account has one); fallback: the passkey, the
+ * password or Google (no PIN, "Esqueci o PIN", or the PIN blocked); new-pin:
+ * right after a fallback sign-in that came from "Esqueci o PIN" or a blocked
+ * PIN, the person creates another one.
+ */
+type Mode = "pin" | "fallback" | "new-pin";
+
+const initialMode = (pin: PinStatus): Mode =>
+  pin.status === "ready" ? "pin" : "fallback";
 
 export type UnlockPanelProps = {
   userId: string;
@@ -53,6 +87,8 @@ export type UnlockPanelProps = {
   hasPasskey: boolean;
   /** Offers "Continuar com o Google" (linked, env and flag checked on the server). */
   google: boolean;
+  /** The account's unlock PIN: with one, the pad comes first. */
+  pin?: PinStatus;
   /** The page variant: where to go once unlocked (a same-origin path). */
   returnTo?: string;
   /** The overlay variant: the same person unlocked; the layer closes. */
@@ -68,13 +104,14 @@ export type UnlockPanelProps = {
 };
 
 /**
- * "Prumo bloqueado" (doc 02 §6.1, Desbloquear): confirm with a passkey, the
- * password or Google that it is still you. Signing in again creates a new
- * session (Better Auth), and the server ends the locked one. Another
- * account's passkey goes to Início with a full page load; the same person
- * on the page variant goes back with a full load too, and on the overlay
- * stays, with everything typed under it (the only sign-in without a reload:
- * the data in memory is theirs).
+ * "Prumo bloqueado" (doc 02 §6.1, Desbloquear): the PIN, when the account
+ * has one, keeps the same session (unlockWithPinAction); otherwise, or after
+ * "Esqueci o PIN", confirm with a passkey, the password or Google that it is
+ * still you. Signing in again creates a new session (Better Auth), and the
+ * server ends the locked one. Another account's passkey goes to Início with
+ * a full page load; the same person on the page variant goes back with a
+ * full load too, and on the overlay stays, with everything typed under it
+ * (the data in memory is theirs).
  */
 export function UnlockPanel({
   userId,
@@ -83,6 +120,7 @@ export function UnlockPanel({
   minutes,
   hasPasskey,
   google,
+  pin = { status: "none" },
   returnTo = "/inicio",
   onUnlocked,
   variant,
@@ -109,6 +147,37 @@ export function UnlockPanel({
   const [closed, setClosed] = useState(!animateLock);
   const passwordRef = useRef<HTMLInputElement>(null);
   const done = useRef(false);
+  const [mode, setMode] = useState<Mode>(() => initialMode(pin));
+  // The fallback came from "Esqueci o PIN" or a blocked PIN: a sign-in of
+  // the same person then offers a new PIN.
+  const [forgot, setForgot] = useState(pin.status === "blocked");
+  const [pinUsable, setPinUsable] = useState(pin.status === "ready");
+  const [pinNotice, setPinNotice] = useState<string | null>(
+    pin.status === "blocked" ? pinBlockedMessage(hasPasskey) : null,
+  );
+  const [pinValue, setPinValue] = useState("");
+  const [pinInvalid, setPinInvalid] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [newPinStep, setNewPinStep] = useState<"first" | "confirm">("first");
+  const [firstPin, setFirstPin] = useState("");
+  const [announce, setAnnounce] = useState("Desbloqueado.");
+  const localHeading = useRef<HTMLHeadingElement | null>(null);
+  const modeChanged = useRef(false);
+  const setHeading = (element: HTMLHeadingElement | null) => {
+    localHeading.current = element;
+    if (typeof headingRef === "function") headingRef(element);
+    else if (headingRef) headingRef.current = element;
+  };
+
+  // A new mode takes the focus to its heading (never on the first render).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each mode change
+  useEffect(() => {
+    if (!modeChanged.current) {
+      modeChanged.current = true;
+      return;
+    }
+    localHeading.current?.focus();
+  }, [mode]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && !window.PublicKeyCredential) {
@@ -123,14 +192,10 @@ export function UnlockPanel({
     return () => window.clearTimeout(timer);
   }, [closed]);
 
-  const finish = (signedInId: string | undefined) => {
+  /** The same person is unlocked: back to the page, or the layer closes. */
+  const complete = () => {
     if (done.current) return;
     done.current = true;
-    if (signedInId !== userId) {
-      // Another account: nothing of this one may stay in memory.
-      window.location.replace("/inicio");
-      return;
-    }
     if (variant === "page") {
       window.location.replace(returnTo);
       return;
@@ -138,6 +203,136 @@ export function UnlockPanel({
     setUnlocked(true);
     setPending(null);
     onUnlocked?.();
+  };
+
+  /** A sign-in (passkey, password) succeeded for `signedInId`. */
+  const finish = (signedInId: string | undefined) => {
+    if (done.current) return;
+    if (signedInId !== userId) {
+      done.current = true;
+      // Another account: nothing of this one may stay in memory.
+      window.location.replace("/inicio");
+      return;
+    }
+    if (forgot && mode === "fallback") {
+      // The sign-in cleared the wrong attempts; now a new PIN.
+      setPending(null);
+      setPinValue("");
+      setPinError(null);
+      setPinInvalid(false);
+      setNewPinStep("first");
+      setMode("new-pin");
+      return;
+    }
+    complete();
+  };
+
+  const pinWrong = (message: string) => {
+    setPinError(message);
+    setPinInvalid(true);
+  };
+
+  const changePin = (next: string) => {
+    setPinValue(next);
+    if (next !== "") {
+      setPinInvalid(false);
+      setPinError(null);
+    }
+  };
+
+  const toFallback = (options: { forgot: boolean; notice?: string | null }) => {
+    clearErrors();
+    setPinError(null);
+    setPinValue("");
+    setPinInvalid(false);
+    setForgot(options.forgot);
+    setPinNotice(options.notice ?? null);
+    setMode("fallback");
+  };
+
+  const unlockWithPin = async (value: string) => {
+    if (pending) return;
+    setPinError(null);
+    setPending("pin");
+    try {
+      const result = (await unlockWithPinAction({ pin: value }))?.data;
+      if (!result) {
+        setPinError(PIN_UNLOCK_FAILED);
+        setPinValue("");
+        return;
+      }
+      switch (result.status) {
+        case "unlocked":
+        case "active":
+          complete();
+          return;
+        case "signed-out":
+          done.current = true;
+          window.location.replace("/entrar");
+          return;
+        case "wrong":
+          pinWrong(pinWrongMessage(result.attemptsLeft, hasPasskey));
+          return;
+        case "blocked":
+          setPinUsable(false);
+          toFallback({ forgot: true, notice: pinBlockedMessage(hasPasskey) });
+          return;
+        case "no-pin":
+          setPinUsable(false);
+          toFallback({ forgot: false });
+          return;
+        case "throttled":
+          setPinError(pinThrottledMessage(result.retryAfterSeconds));
+          setPinValue("");
+          return;
+      }
+    } catch {
+      setPinError(PIN_UNLOCK_FAILED);
+      setPinValue("");
+    } finally {
+      if (!done.current) setPending(null);
+    }
+  };
+
+  const completeNewPin = async (value: string) => {
+    if (pending) return;
+    if (newPinStep === "first") {
+      if (pinWeakness(value)) {
+        pinWrong(PIN_WEAK_MESSAGE);
+        return;
+      }
+      setFirstPin(value);
+      setPinValue("");
+      setPinError(null);
+      setNewPinStep("confirm");
+      return;
+    }
+    if (value !== firstPin) {
+      setFirstPin("");
+      setNewPinStep("first");
+      pinWrong(PIN_MISMATCH_MESSAGE);
+      return;
+    }
+    setPending("new-pin");
+    try {
+      const result = await setPinAction({ pin: value });
+      if (result?.data?.status === "saved") {
+        setAnnounce("PIN criado. Desbloqueado.");
+        complete();
+        return;
+      }
+      setFirstPin("");
+      setNewPinStep("first");
+      setPinValue("");
+      setPinError(result?.serverError ?? PIN_SAVE_FAILED);
+    } catch {
+      setFirstPin("");
+      setNewPinStep("first");
+      setPinValue("");
+      setPinError(PIN_SAVE_FAILED);
+    } finally {
+      if (!done.current) setPending(null);
+    }
   };
 
   const clearErrors = () => {
@@ -255,13 +450,20 @@ export function UnlockPanel({
   };
 
   const busy = pending !== null || unlocked;
+  const passkeyAvailable = hasPasskey && passkeySupported;
+  const lead =
+    mode === "pin"
+      ? "Digite seu PIN para continuar."
+      : forgot
+        ? `Confirme com ${passkeyAvailable ? "a passkey ou a senha" : "a senha"}. Depois, você cria um PIN novo.`
+        : "Confirme que é você para continuar.";
 
   return (
-    <div className="flex flex-col gap-6 rounded-card bg-surface p-6 shadow-card">
+    <div className="flex flex-col gap-6 rounded-card bg-surface p-6 shadow-card [@media(max-height:800px)]:gap-3 [@media(max-height:800px)]:p-4">
       <div className="flex flex-col items-start gap-4">
         <PadlockIcon open={unlocked || !closed} />
         <h1
-          ref={headingRef}
+          ref={setHeading}
           id={headingId}
           tabIndex={-1}
           className={cn(
@@ -269,173 +471,286 @@ export function UnlockPanel({
             variant === "page" ? "text-title-1" : "text-title-2",
           )}
         >
-          Prumo bloqueado
+          {mode === "new-pin" ? "Crie um PIN novo" : "Prumo bloqueado"}
         </h1>
-        <p className="text-body text-fg-2">
-          Por segurança, o Prumo bloqueia depois de {idleLockLabel(minutes)} sem
-          uso. Confirme que é você para continuar.
-        </p>
-        <div className="flex w-full min-w-0 items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 font-semibold text-fg text-headline"
-          >
-            {(name.trim()[0] ?? email[0] ?? "?").toUpperCase()}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="break-words text-fg text-headline">{name}</span>
-            <span className="break-words text-caption text-fg-3" title={email}>
-              <BreakableEmail email={email} />
+        {mode === "new-pin" ? (
+          <p id={`${ids}-pin-label`} className="text-body text-fg-2">
+            {newPinStep === "first"
+              ? "São 6 números para desbloquear o Prumo."
+              : "Digite o PIN de novo."}
+          </p>
+        ) : (
+          <p className="text-body text-fg-2">
+            Por segurança, o Prumo bloqueia depois de {idleLockLabel(minutes)}{" "}
+            sem uso. {lead}
+          </p>
+        )}
+        {mode === "new-pin" ? null : (
+          <div className="flex w-full min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 font-semibold text-fg text-headline"
+            >
+              {(name.trim()[0] ?? email[0] ?? "?").toUpperCase()}
             </span>
-          </span>
-        </div>
+            <span className="flex min-w-0 flex-col">
+              <span className="break-words text-fg text-headline">{name}</span>
+              <span
+                className="break-words text-caption text-fg-3"
+                title={email}
+              >
+                <BreakableEmail email={email} />
+              </span>
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-col gap-3">
-        <FieldError id={`${errorId}-social`}>{socialError}</FieldError>
-        {passkeyFirst ? (
-          <>
+      {mode === "pin" ? (
+        <div className="flex flex-col gap-4 [@media(max-height:800px)]:gap-2">
+          <span id={`${ids}-pin-label`} className="sr-only">
+            PIN
+          </span>
+          <PinPad
+            value={pinValue}
+            onChange={changePin}
+            onComplete={unlockWithPin}
+            disabled={busy}
+            invalid={pinInvalid}
+            labelId={`${ids}-pin-label`}
+            autoFocus
+          />
+          <FieldError id={`${errorId}-pin`} className="justify-center">
+            {pinError}
+          </FieldError>
+          <FieldError id={`${errorId}-passkey`}>{passkeyError}</FieldError>
+          <div className="flex flex-col gap-1">
+            {passkeyAvailable ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="w-full"
+                loading={pending === "passkey"}
+                disabled={busy}
+                onClick={unlockWithPasskey}
+              >
+                Usar passkey
+              </Button>
+            ) : null}
             <Button
               type="button"
+              variant="ghost"
               size="lg"
               className="w-full"
-              loading={pending === "passkey"}
               disabled={busy}
-              onClick={unlockWithPasskey}
-              aria-describedby={passkeyError ? `${errorId}-passkey` : undefined}
+              onClick={() => toFallback({ forgot: true })}
             >
-              <svg
-                aria-hidden="true"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z" />
-                <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
-              </svg>
-              Desbloquear com passkey
+              Esqueci o PIN
             </Button>
-            <FieldError id={`${errorId}-passkey`}>{passkeyError}</FieldError>
-          </>
-        ) : null}
-        {google ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            loading={pending === "google"}
+          </div>
+        </div>
+      ) : mode === "new-pin" ? (
+        <div className="flex flex-col gap-4">
+          <PinPad
+            key={newPinStep}
+            value={pinValue}
+            onChange={changePin}
+            onComplete={completeNewPin}
             disabled={busy}
-            onClick={unlockWithGoogle}
-          >
-            <GoogleMark />
-            Continuar com o Google
-          </Button>
-        ) : null}
-        {passkeyFirst && !showPassword ? (
+            invalid={pinInvalid}
+            labelId={`${ids}-pin-label`}
+          />
+          <FieldError id={`${errorId}-pin`} className="justify-center">
+            {pinError}
+          </FieldError>
           <Button
             type="button"
             variant="ghost"
             size="lg"
             className="w-full"
             disabled={busy}
-            onClick={openPassword}
+            onClick={complete}
           >
-            Usar senha
+            Agora não
           </Button>
-        ) : null}
-      </div>
-
-      {showPassword ? (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={unlockWithPassword}
-          noValidate
-        >
-          {/* For the password manager: the account is the session's. */}
-          <input
-            type="email"
-            name="username"
-            autoComplete="username"
-            value={email}
-            readOnly
-            tabIndex={-1}
-            aria-hidden="true"
-            className="sr-only"
-          />
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={passwordId}>Senha</Label>
-            <div className="relative">
-              <Input
-                ref={passwordRef}
-                id={passwordId}
-                name="password"
-                type={reveal ? "text" : "password"}
-                autoComplete="current-password"
-                enterKeyHint="go"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-                className="pr-13"
-              />
-              <button
-                type="button"
-                onClick={() => setReveal((value) => !value)}
-                aria-label={reveal ? "Ocultar senha" : "Mostrar senha"}
-                aria-pressed={reveal}
-                className="absolute inset-y-0 right-1 my-auto flex size-11 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 [&_svg]:size-5"
-              >
-                {reveal ? (
-                  <EyeOff aria-hidden="true" />
-                ) : (
-                  <Eye aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </div>
-          <FieldError id={errorId}>{error}</FieldError>
-          <Button
-            type="submit"
-            variant={passkeyFirst ? "secondary" : "primary"}
-            size="lg"
-            className="w-full"
-            loading={pending === "password"}
-            disabled={busy}
-          >
-            Desbloquear
-          </Button>
-        </form>
+        </div>
       ) : (
-        <FieldError id={errorId}>{error}</FieldError>
+        <>
+          {pinNotice ? (
+            <output className="block rounded-control bg-warning-soft p-3 text-callout text-fg">
+              {pinNotice}
+            </output>
+          ) : null}
+          <div className="flex flex-col gap-3">
+            <FieldError id={`${errorId}-social`}>{socialError}</FieldError>
+            {passkeyFirst ? (
+              <>
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full"
+                  loading={pending === "passkey"}
+                  disabled={busy}
+                  onClick={unlockWithPasskey}
+                  aria-describedby={
+                    passkeyError ? `${errorId}-passkey` : undefined
+                  }
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z" />
+                    <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+                  </svg>
+                  Desbloquear com passkey
+                </Button>
+                <FieldError id={`${errorId}-passkey`}>
+                  {passkeyError}
+                </FieldError>
+              </>
+            ) : null}
+            {google ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="w-full"
+                loading={pending === "google"}
+                disabled={busy}
+                onClick={unlockWithGoogle}
+              >
+                <GoogleMark />
+                Continuar com o Google
+              </Button>
+            ) : null}
+            {passkeyFirst && !showPassword ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="w-full"
+                disabled={busy}
+                onClick={openPassword}
+              >
+                Usar senha
+              </Button>
+            ) : null}
+          </div>
+
+          {showPassword ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={unlockWithPassword}
+              noValidate
+            >
+              {/* For the password manager: the account is the session's. */}
+              <input
+                type="email"
+                name="username"
+                autoComplete="username"
+                value={email}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+              />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={passwordId}>Senha</Label>
+                <div className="relative">
+                  <Input
+                    ref={passwordRef}
+                    id={passwordId}
+                    name="password"
+                    type={reveal ? "text" : "password"}
+                    autoComplete="current-password"
+                    enterKeyHint="go"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? errorId : undefined}
+                    className="pr-13"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setReveal((value) => !value)}
+                    aria-label={reveal ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={reveal}
+                    className="absolute inset-y-0 right-1 my-auto flex size-11 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 [&_svg]:size-5"
+                  >
+                    {reveal ? (
+                      <EyeOff aria-hidden="true" />
+                    ) : (
+                      <Eye aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <FieldError id={errorId}>{error}</FieldError>
+              <Button
+                type="submit"
+                variant={passkeyFirst ? "secondary" : "primary"}
+                size="lg"
+                className="w-full"
+                loading={pending === "password"}
+                disabled={busy}
+              >
+                Desbloquear
+              </Button>
+            </form>
+          ) : (
+            <FieldError id={errorId}>{error}</FieldError>
+          )}
+          {forgot && pinUsable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              className="w-full"
+              disabled={busy}
+              onClick={() => {
+                clearErrors();
+                setForgot(false);
+                setMode("pin");
+              }}
+            >
+              Voltar para o PIN
+            </Button>
+          ) : null}
+        </>
       )}
 
-      <div className="flex flex-col gap-3 border-border border-t pt-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="lg"
-          className="w-full"
-          loading={pending === "sign-out"}
-          disabled={busy}
-          onClick={signOut}
-        >
-          Não é você? Sair
-        </Button>
-        <p className="text-caption text-fg-3">
-          Sem como confirmar? Saia e peça a quem administra o app um link para
-          redefinir o acesso.
-        </p>
-      </div>
+      {mode === "new-pin" ? null : (
+        <div className="flex flex-col gap-3 border-border border-t pt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="w-full"
+            loading={pending === "sign-out"}
+            disabled={busy}
+            onClick={signOut}
+          >
+            Não é você? Sair
+          </Button>
+          <p className="text-caption text-fg-3">
+            Sem como confirmar? Saia e peça a quem administra o app um link para
+            redefinir o acesso.
+          </p>
+        </div>
+      )}
 
       <output className="sr-only" aria-live="polite">
-        {unlocked ? "Desbloqueado." : ""}
+        {unlocked ? announce : ""}
       </output>
     </div>
   );
