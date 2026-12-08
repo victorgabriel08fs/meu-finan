@@ -1,6 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { isRecentSignIn, RECENT_SIGN_IN_MINUTES } from "./recent-sign-in";
+import {
+  FRESH_SESSION_HOURS,
+  isFreshSession,
+  isRecentSignIn,
+  RECENT_SIGN_IN_MINUTES,
+} from "./recent-sign-in";
 
 const NOW = new Date("2026-11-17T12:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
@@ -39,5 +44,17 @@ describe("isRecentSignIn", () => {
         },
       ),
     );
+  });
+});
+
+describe("isFreshSession", () => {
+  it("counts a session up to 24 hours old, with the same skew tolerance", () => {
+    expect(FRESH_SESSION_HOURS).toBe(24);
+    expect(isFreshSession(ago(0), NOW)).toBe(true);
+    expect(isFreshSession(ago(24 * 60 * MINUTE), NOW)).toBe(true);
+    expect(isFreshSession(ago(24 * 60 * MINUTE + 1), NOW)).toBe(false);
+    expect(isFreshSession(ago(-MINUTE), NOW)).toBe(true);
+    expect(isFreshSession(ago(-MINUTE - 1), NOW)).toBe(false);
+    expect(isFreshSession(new Date("x"), NOW)).toBe(false);
   });
 });

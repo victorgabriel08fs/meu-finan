@@ -2,8 +2,10 @@
 // §11.3), for the unlock screen and the layer over the app.
 import "server-only";
 import { GOOGLE_FLAG } from "@/lib/auth/social";
+import type { PinStatus } from "@/lib/security/pin";
 import { enabledSocialProviders } from "@/server/auth-social";
 import { countUserPasskeys } from "@/server/domain/passkeys";
+import { getPinStatus } from "@/server/domain/session-pin";
 import { hasSocialLink } from "@/server/domain/social-links";
 import { isFlagEnabledForEveryone } from "@/server/flags";
 
@@ -23,10 +25,11 @@ export async function canUnlockWithGoogle(userId: string): Promise<boolean> {
 
 export async function unlockOptions(
   userId: string,
-): Promise<{ hasPasskey: boolean; google: boolean }> {
-  const [passkeys, google] = await Promise.all([
+): Promise<{ hasPasskey: boolean; google: boolean; pin: PinStatus }> {
+  const [passkeys, google, pin] = await Promise.all([
     countUserPasskeys(userId),
     canUnlockWithGoogle(userId),
+    getPinStatus(userId),
   ]);
-  return { hasPasskey: passkeys > 0, google };
+  return { hasPasskey: passkeys > 0, google, pin };
 }

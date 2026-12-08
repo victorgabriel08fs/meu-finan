@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { idleLockStorageKey, pulseIntervalMs } from "@/lib/security/idle-lock";
+import type { PinStatus } from "@/lib/security/pin";
 import { sessionPulseAction } from "@/server/actions/session-lock";
 import { LockOverlay } from "./lock-overlay";
 import { ICON_SWAP_MS, type LockEntrance } from "./motion";
@@ -23,6 +24,8 @@ export type IdleLockGuardProps = {
   initialRemainingMs: number;
   hasPasskey: boolean;
   google: boolean;
+  /** The account's unlock PIN (read when the page loaded). */
+  pin: PinStatus;
 };
 
 function readDeadline(key: string): number | null {
@@ -60,6 +63,7 @@ export function IdleLockGuard({
   initialRemainingMs,
   hasPasskey,
   google,
+  pin,
 }: IdleLockGuardProps) {
   const router = useRouter();
   const storageKey = idleLockStorageKey(userId);
@@ -214,8 +218,8 @@ export function IdleLockGuard({
     };
   }, [lock, pulse, setDeadline, storageKey]);
 
-  // The layer left: the same person, a new session. The loaders read again
-  // with it; what was typed stays.
+  // The layer left: the same person, in the same session after the PIN or a
+  // new one after signing in. The loaders read again; what was typed stays.
   const onClosed = () => {
     locked.current = false;
     lastPulse.current = Date.now();
@@ -233,6 +237,7 @@ export function IdleLockGuard({
       minutes={minutes}
       hasPasskey={hasPasskey}
       google={google}
+      pin={pin}
       entrance={entrance}
       leaving={phase === "leaving"}
       onUnlocked={unlockHere}

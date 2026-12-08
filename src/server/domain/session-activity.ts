@@ -4,8 +4,8 @@
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import {
   effectiveIdleMinutes,
-  type IdleLockMinutes,
-  toIdleLockMinutes,
+  type IdleLockChoice,
+  toIdleLockChoice,
   touchIntervalMs,
 } from "@/lib/security/idle-lock";
 import { db, type Executor } from "@/server/db/client";
@@ -14,12 +14,14 @@ import { readIdleLockCapSeconds } from "@/server/env";
 import { getFlags, loadFlags } from "@/server/flags";
 import { settingsRowOf } from "./preferences";
 
-export type IdleLockPolicy = {
-  /** The flag bloqueio_inatividade, for this person. */
-  enabled: boolean;
-  /** The time that applies, in (possibly fractional) minutes. */
-  minutes: number;
-};
+/**
+ * `enabled`: the flag bloqueio_inatividade is on for this person and they did
+ * not choose "Nunca". `minutes`: the time that applies, in (possibly
+ * fractional) minutes; null for "Nunca".
+ */
+export type IdleLockPolicy =
+  | { enabled: true; minutes: number }
+  | { enabled: false; minutes: number | null };
 
 /**
  * Whether the person's sessions lock when idle, and after how long. Without
@@ -41,13 +43,14 @@ export async function getIdleLockPolicy(
           .then(([row]) => row?.idleLockMinutes)
       : settingsRowOf(userId).then((row) => row?.idleLockMinutes),
   ]);
-  return {
-    enabled: flags.bloqueio_inatividade,
-    minutes: effectiveIdleMinutes(
-      toIdleLockMinutes(chosen),
-      readIdleLockCapSeconds(),
-    ),
-  };
+  const minutes = effectiveIdleMinutes(
+    toIdleLockChoice(chosen),
+    readIdleLockCapSeconds(),
+  );
+  if (flags.bloqueio_inatividade && minutes !== null) {
+    return { enabled: true, minutes };
+  }
+  return { enabled: false, minutes };
 }
 
 /**
@@ -88,10 +91,13 @@ export async function touchSessionActivity(
   return row?.lastActiveAt ?? null;
 }
 
-/** Saves "Bloqueio automático" on the account (every device follows it). */
+/**
+ * Saves "Bloqueio automático" on the account (every device follows it); 0 is
+ * "Nunca".
+ */
 export async function setIdleLockMinutes(
   userId: string,
-  minutes: IdleLockMinutes,
+  minutes: IdleLockChoice,
   executor: Executor = db,
 ): Promise<void> {
   await executor

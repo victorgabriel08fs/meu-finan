@@ -119,6 +119,16 @@ async function accept(token: string, password = PASSWORD) {
   });
 }
 
+const PIN_HASH = "v1$00000000$2$1$1$c2FsdHNhbHQ$aGFzaA";
+
+async function pinsOf(userId: string) {
+  const [row] = await m.db
+    .select({ total: count() })
+    .from(m.schema.userPin)
+    .where(eq(m.schema.userPin.userId, userId));
+  return row?.total ?? 0;
+}
+
 const signIn = (email: string, password = PASSWORD) =>
   m.auth.api.signInEmail({ body: { email, password } });
 
@@ -318,6 +328,12 @@ describe("reset links", () => {
       updatedAt: new Date(),
     });
     expect(await sessionsOf(id)).toBe(2);
+    await m.db
+      .insert(m.schema.userPin)
+      .values({ userId: id, pinHash: PIN_HASH });
+    await m.db
+      .insert(m.schema.userPin)
+      .values({ userId: ANA.id, pinHash: PIN_HASH });
 
     const first = await m.users.createAccessLink(ANA.id, id, LINKS);
     expect(first.purpose).toBe("reset");
@@ -339,6 +355,9 @@ describe("reset links", () => {
       removePasskeys: true,
     });
     expect(await sessionsOf(id)).toBe(0);
+    // The unlock PIN goes with the sessions; another person's stays.
+    expect(await pinsOf(id)).toBe(0);
+    expect(await pinsOf(ANA.id)).toBe(1);
     // A reset asks for no acceptance and leaves the recorded one alone.
     const [terms] = await m.db
       .select({ version: m.schema.user.legalVersion })
@@ -938,6 +957,9 @@ describe("deleting an account", () => {
       deviceType: "singleDevice",
       backedUp: false,
     });
+    await m.db
+      .insert(s.userPin)
+      .values({ userId: rui, pinHash: "v1$00000000$2$1$1$c2FsdHNhbHQ$aGFzaA" });
     await m.users.createAccessLink(ANA.id, rui, LINKS);
     // A group with Ana (ADR-13): share_members.user_id is the one foreign key
     // to the user that is ON DELETE SET NULL, so the row outlives the account.
@@ -1168,12 +1190,23 @@ describe("break-glass recovery", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    await m.db
+      .delete(m.schema.userPin)
+      .where(eq(m.schema.userPin.userId, ANA.id));
+    await m.db
+      .insert(m.schema.userPin)
+      .values({ userId: ANA.id, pinHash: PIN_HASH });
+    await m.db
+      .insert(m.schema.userPin)
+      .values({ userId: oldestAdmin.id, pinHash: PIN_HASH });
     const recovered = await recovery.recoverOwnerAccess({
       ownerEmail: ANA.email,
       passwordHash: await hashPassword("a senha de emergência"),
       removePasskeys: false,
     });
     expect(recovered?.id).toBe(ANA.id);
+    expect(await pinsOf(ANA.id)).toBe(0);
+    expect(await pinsOf(oldestAdmin.id)).toBe(1);
     // Without removing the passkeys, the Google link stays.
     const [googleLink] = await m.db
       .select({ id: m.schema.account.id })

@@ -4,11 +4,13 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GOOGLE_FLAG, socialLinkErrorMessage } from "@/lib/auth/social";
-import { toIdleLockMinutes } from "@/lib/security/idle-lock";
+import { toIdleLockChoice } from "@/lib/security/idle-lock";
+import { isFreshSession } from "@/lib/security/recent-sign-in";
 import { auth } from "@/server/auth";
 import { enabledSocialProviders } from "@/server/auth-social";
 import { getAdminAccess, getSession, requireUser } from "@/server/dal";
 import { settingsRowOf } from "@/server/domain/preferences";
+import { getPinStatus } from "@/server/domain/session-pin";
 import { getFlags } from "@/server/flags";
 import { describeDevice } from "./device";
 import {
@@ -53,6 +55,7 @@ async function SecurityContent({
     accounts,
     flags,
     settings,
+    pin,
   ] = await Promise.all([
     auth.api.listPasskeys({ headers: requestHeaders }),
     auth.api.listSessions({ headers: requestHeaders }),
@@ -64,6 +67,7 @@ async function SecurityContent({
       : [],
     getFlags(user.id),
     settingsRowOf(user.id),
+    getPinStatus(user.id),
   ]);
 
   const passkeyItems: PasskeyItem[] = passkeys.map((item) => ({
@@ -116,8 +120,16 @@ async function SecurityContent({
       idleLock={
         flags.bloqueio_inatividade
           ? {
-              minutes: toIdleLockMinutes(settings?.idleLockMinutes),
+              choice: toIdleLockChoice(settings?.idleLockMinutes),
               googleLinked: googleLink !== undefined,
+              pin,
+              hasPasskey: passkeyItems.length > 0,
+              freshSession: current
+                ? isFreshSession(
+                    new Date(current.session.createdAt),
+                    new Date(),
+                  )
+                : false,
             }
           : null
       }

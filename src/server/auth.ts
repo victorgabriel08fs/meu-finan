@@ -23,9 +23,11 @@ import {
   classifyAuthOutcome,
   classifySocialOutcome,
 } from "@/lib/observability/auth-events";
+import { FRESH_SESSION_HOURS } from "@/lib/security/recent-sign-in";
 import {
   guardLockedSession,
   requirePasskeyUserVerification,
+  resetPinAttemptsAfterSignIn,
 } from "@/server/auth-idle-lock";
 import {
   guardPasskeyManagement,
@@ -211,7 +213,7 @@ export const auth = betterAuth({
     expiresIn: 30 * DAY,
     updateAge: DAY,
     // Operations such as changing the password need a sign-in from the last day.
-    freshAge: DAY,
+    freshAge: FRESH_SESSION_HOURS * 60 * 60,
     // No cookie cache: every request checks the session row (and the role and
     // ban on the user row), so revoking a session, deactivating an account or
     // removing an administrator takes effect on the next request.
@@ -289,6 +291,7 @@ export const auth = betterAuth({
         await settleEmailSignIn(ctx.body?.email, ctx.context.returned);
       }
       await revokeReplacedSession(ctx);
+      await resetPinAttemptsAfterSignIn(ctx);
       try {
         const returned: unknown = ctx.context.returned;
         // The callback answers with a redirect (an APIError with status

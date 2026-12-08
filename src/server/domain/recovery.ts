@@ -8,7 +8,7 @@
 // administration back.
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, type Executor } from "@/server/db/client";
-import { account, passkey, session, user } from "@/server/db/schema";
+import { account, passkey, session, user, userPin } from "@/server/db/schema";
 import { normalizeEmail } from "@/server/security/guards";
 import { recordAudit } from "./audit";
 import { deleteSocialLinks } from "./social-links";
@@ -79,6 +79,8 @@ export async function recoverOwnerAccess(input: {
       });
     }
     await tx.delete(session).where(eq(session.userId, target.id));
+    // A reset also forgets the unlock PIN (doc 01 §11.3).
+    await tx.delete(userPin).where(eq(userPin.userId, target.id));
     let removedSocialLinks = false;
     if (input.removePasskeys) {
       await tx.delete(passkey).where(eq(passkey.userId, target.id));

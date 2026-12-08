@@ -144,6 +144,17 @@ export const TIPS: readonly Tip[] = [
     order: 1,
     when: { flag: "inicio_personalizavel" },
   },
+  {
+    id: "seguranca-pin-desbloqueio",
+    kind: "primeiros-passos",
+    routes: ["/ajustes/seguranca"],
+    anchor: "pin-desbloqueio",
+    title: "Desbloqueie com um PIN",
+    body: "Crie um PIN de 6 números para desbloquear o Prumo sem digitar a senha.",
+    since: "2026-12-08",
+    order: 1,
+    when: { flag: "bloqueio_inatividade" },
+  },
 
   // Novidades de 16/out/2026 --------------------------------------------------
   {

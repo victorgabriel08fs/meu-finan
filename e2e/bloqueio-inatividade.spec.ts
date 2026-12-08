@@ -3,6 +3,7 @@ import {
   type BrowserContext,
   devices,
   expect,
+  type Locator,
   type Page,
   test,
 } from "@playwright/test";
@@ -12,13 +13,16 @@ import {
   BRUNO_PASSWORD,
   LIA_EMAIL,
   LIA_PASSWORD,
+  LIA_PIN,
   markRecapSeen,
 } from "./demo";
 
 // Bloqueio por inatividade (doc 01 §11.3, doc 02 §6.1). O servidor de e2e roda
 // com IDLE_LOCK_SECONDS=20, então 20 s sem uso bloqueiam quem tem a flag
 // `bloqueio_inatividade` (só a Lia, na demo). O Bruno não a tem e nunca trava.
-// Serial: cada entrada conta para o limite de 5 por minuto.
+// Serial: cada entrada conta para o limite de 5 por minuto. A Lia tem PIN
+// (e2e/bloqueio-pin.spec.ts cobre o PIN em detalhe): aqui a senha entra por
+// "Esqueci o PIN", e o PIN serve nos testes que só precisam desbloquear.
 
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -49,8 +53,30 @@ async function signIn(page: Page, email: string, password: string) {
   await markRecapSeen(page);
 }
 
+async function typePin(scope: Page | Locator, pin: string) {
+  for (const digit of pin) {
+    await scope.getByRole("button", { name: digit, exact: true }).click();
+  }
+}
+
+/** "Esqueci o PIN", then the password; the "Crie um PIN novo" step is skipped. */
+async function unlockWithPassword(
+  scope: Page | Locator,
+  password = LIA_PASSWORD,
+) {
+  await scope.getByRole("button", { name: "Esqueci o PIN" }).click();
+  await scope.getByLabel("Senha", { exact: true }).fill(password);
+  await scope.getByRole("button", { name: "Desbloquear" }).click();
+  await expect(
+    scope.getByRole("heading", { name: "Crie um PIN novo" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await scope.getByRole("button", { name: "Agora não" }).click();
+}
+
+// The layer is a <dialog>; its name follows the heading, which changes in the
+// "Crie um PIN novo" step.
 function lockedLayer(page: Page) {
-  return page.getByRole("dialog", { name: LOCKED_HEADING });
+  return page.locator("dialog[open]");
 }
 
 async function waitForLock(page: Page) {
@@ -74,6 +100,7 @@ test("a camada abre sozinha; Esc não a fecha; senha vazia ou errada são recusa
   await expect(layer).toBeVisible();
 
   // Empty and wrong passwords stay on the layer.
+  await layer.getByRole("button", { name: "Esqueci o PIN" }).click();
   await layer.getByRole("button", { name: "Desbloquear" }).click();
   await expect(layer.getByText("Digite a senha.")).toBeVisible();
   await layer.getByLabel("Senha", { exact: true }).fill("senha-errada-123");
@@ -83,9 +110,13 @@ test("a camada abre sozinha; Esc não a fecha; senha vazia ou errada são recusa
   });
   await expect(layer).toBeVisible();
 
-  // The right one closes it.
+  // The right one asks for a new PIN; "Agora não" closes the layer.
   await layer.getByLabel("Senha", { exact: true }).fill(LIA_PASSWORD);
   await layer.getByRole("button", { name: "Desbloquear" }).click();
+  await expect(
+    layer.getByRole("heading", { name: "Crie um PIN novo" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await layer.getByRole("button", { name: "Agora não" }).click();
   await expect(layer).toBeHidden({ timeout: 30_000 });
   await context.close();
 });
@@ -129,15 +160,13 @@ test("com a sessão vencida, abrir uma URL leva a /desbloquear e a senha volta p
   await page.goto(
     `/desbloquear?voltar=${encodeURIComponent("//exemplo.invalid")}`,
   );
-  await page.locator("input[name=password]:visible").fill(LIA_PASSWORD);
-  await page.getByRole("button", { name: "Desbloquear" }).click();
+  await unlockWithPassword(page);
   await expect(page).toHaveURL(/\/inicio$/, { timeout: 60_000 });
   await waitForLock(page);
 
   await page.goto("/extrato?mes=2026-05");
   await expect(page).toHaveURL(/\/desbloquear\?voltar=/);
-  await page.locator("input[name=password]:visible").fill(LIA_PASSWORD);
-  await page.getByRole("button", { name: "Desbloquear" }).click();
+  await typePin(page, LIA_PIN);
   await expect(page).toHaveURL(/\/extrato\?mes=2026-05$/, { timeout: 60_000 });
   await context.close();
 });
@@ -192,8 +221,7 @@ test("duas abas: desbloquear numa fecha a camada da outra", async ({
   await waitForLock(second);
 
   const layer = lockedLayer(first);
-  await layer.getByLabel("Senha", { exact: true }).fill(LIA_PASSWORD);
-  await layer.getByRole("button", { name: "Desbloquear" }).click();
+  await typePin(layer, LIA_PIN);
   await expect(layer).toBeHidden({ timeout: 30_000 });
   await expect(lockedLayer(second)).toBeHidden({ timeout: 30_000 });
   await context.close();
@@ -243,9 +271,7 @@ test("Ajustes › Segurança: escolher 5 min salva e avisa; a camada cabe a 360 
   await expect(
     page.getByRole("heading", { name: "Bloqueio automático" }),
   ).toBeVisible({ timeout: 30_000 });
-  const group = page.locator(
-    '[role=radiogroup][aria-label="Bloquear depois de"]:visible',
-  );
+  const group = page.getByRole("radiogroup", { name: "Bloquear depois de" });
   await group.getByRole("radio", { name: "5 min", exact: true }).click();
   await expect(
     page.getByText("Bloqueio depois de 5 minutos sem uso."),
@@ -282,19 +308,17 @@ test("desbloquear pela camada mantém a Nova transação aberta com o valor digi
 
   await waitForLock(page);
   const layer = lockedLayer(page);
-  // Esc and a wrong password leave the sheet below as it was…
+  // Esc and a wrong PIN leave the sheet below as it was…
   await page.keyboard.press("Escape");
   await expect(layer).toBeVisible();
   await expect(sheet, "Esc").toBeVisible();
-  await layer.getByLabel("Senha", { exact: true }).fill("senha-errada-123");
-  await layer.getByRole("button", { name: "Desbloquear" }).click();
-  await expect(layer.getByText("Senha incorreta.")).toBeVisible({
+  await typePin(layer, "111111");
+  await expect(layer.getByText(/PIN incorreto/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(sheet, "senha errada").toBeVisible();
+  await expect(sheet, "PIN errado").toBeVisible();
   // …and so does unlocking.
-  await layer.getByLabel("Senha", { exact: true }).fill(LIA_PASSWORD);
-  await layer.getByRole("button", { name: "Desbloquear" }).click();
+  await typePin(layer, LIA_PIN);
   await expect(layer).toBeHidden({ timeout: 30_000 });
   await expect(sheet, "desbloquear").toBeVisible();
   await expect(amount).toContainText("12,00");

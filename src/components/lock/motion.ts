@@ -26,3 +26,7 @@ export const REDUCED_FADE_MS = 120;
 
 /** How the layer opens: the timer (visible screen) or a return (covered at once). */
 export type LockEntrance = "timer" | "return";
+
+/** A wrong PIN: the dots shake sideways (3 cycles), then clear. */
+export const PIN_SHAKE_MS = 300;
+export const PIN_SHAKE_PX = 6;

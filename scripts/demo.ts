@@ -69,6 +69,7 @@ import {
   sleepEntries,
   transactions,
   user,
+  userPin,
   userSettings,
   weeklyFocus,
 } from "../src/server/db/schema";
@@ -105,6 +106,7 @@ import {
   accessLinkUrl,
   createAccessToken,
 } from "../src/server/security/access-token";
+import { hashPin } from "../src/server/security/pin-hash";
 import { condominioDate, journalDemoDays, weekDemoStarts } from "./demo-dates";
 
 const ENV_FILE = ".env.local";
@@ -119,6 +121,8 @@ const DANI_PASSWORD = "meu-finan-dani";
 // reaches another spec.
 const LIA_EMAIL = "lia@meu-finan.local";
 const LIA_PASSWORD = "meu-finan-lia";
+/** Lia's unlock PIN (e2e/demo.ts has the same). */
+const LIA_PIN = "731946";
 // The Assistente's flag without its consent: /assistente/autorizar on the
 // first visit (e2e/assistente-consentimento.spec.ts).
 const RAFA_EMAIL = "rafa@meu-finan.local";
@@ -795,7 +799,9 @@ async function main(): Promise<void> {
   console.log("  Dani · usuária comum, ainda sem aceitar os termos de uso");
   console.log(`    E-mail: ${DANI_EMAIL}`);
   console.log(`    Senha:  ${DANI_PASSWORD}`);
-  console.log("  Lia · usuária comum com o bloqueio por inatividade ligado");
+  console.log(
+    `  Lia · usuária comum com o bloqueio por inatividade ligado e PIN ${LIA_PIN}`,
+  );
   console.log(`    E-mail: ${LIA_EMAIL}`);
   console.log(`    Senha:  ${LIA_PASSWORD}`);
   console.log(
@@ -1669,6 +1675,15 @@ async function seedPeople(
     updatedBy: admin.id,
     updatedAt: ago(0),
   });
+  // The PIN's pepper comes from BETTER_AUTH_SECRET (loaded above from
+  // .env.local), the same one the app uses.
+  const authSecret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (authSecret) {
+    await db.insert(userPin).values({
+      userId: liaId,
+      pinHash: await hashPin(liaId, LIA_PIN, authSecret),
+    });
+  }
 
   // Rafa: a regular account with the Assistente's flag but no consent yet,
   // onboarding done, no finances.

@@ -5,6 +5,8 @@ vi.mock("@/lib/auth-client", () => ({ authClient: {} }));
 vi.mock("@/components/auth/sign-out", () => ({ signOutTo: vi.fn() }));
 vi.mock("@/server/actions/session-lock", () => ({
   sessionPulseAction: vi.fn(),
+  unlockWithPinAction: vi.fn(),
+  setPinAction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -58,6 +60,52 @@ describe("UnlockPanel", () => {
   });
 });
 
+describe("UnlockPanel with a PIN", () => {
+  it("leads with the PIN pad, with the passkey and Esqueci o PIN after it", () => {
+    const html = renderToStaticMarkup(
+      <UnlockPanel
+        {...base}
+        hasPasskey
+        pin={{ status: "ready", attemptsLeft: 5 }}
+      />,
+    );
+    expect(html).toContain("Digite seu PIN para continuar.");
+    expect(html).toContain("0 de 6 números");
+    expect(html).toContain('aria-label="Apagar"');
+    expect(html).toContain("Usar passkey");
+    expect(html).toContain("Esqueci o PIN");
+    expect(html).not.toContain("Desbloquear com passkey");
+    expect(html).not.toContain('autoComplete="current-password"');
+    expect(html).not.toContain("<input");
+    expect(html).toContain("Não é você? Sair");
+  });
+
+  it("opens on the passkey or the password, with a notice, when the PIN is blocked", () => {
+    const html = renderToStaticMarkup(
+      <UnlockPanel {...base} hasPasskey={false} pin={{ status: "blocked" }} />,
+    );
+    expect(html).toContain(
+      "Muitas tentativas com o PIN. Desbloqueie com a senha.",
+    );
+    expect(html).toContain(
+      "Confirme com a senha. Depois, você cria um PIN novo.",
+    );
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).not.toContain("de 6 números");
+    expect(html).not.toContain("Voltar para o PIN");
+  });
+
+  it("is today's screen without a PIN", () => {
+    const withNone = renderToStaticMarkup(
+      <UnlockPanel {...base} hasPasskey pin={{ status: "none" }} />,
+    );
+    expect(withNone).toBe(
+      renderToStaticMarkup(<UnlockPanel {...base} hasPasskey />),
+    );
+    expect(withNone).toContain("Confirme que é você para continuar.");
+  });
+});
+
 describe("IdleLockGuard", () => {
   it("covers nothing on the server's first render", () => {
     const html = renderToStaticMarkup(
@@ -69,6 +117,7 @@ describe("IdleLockGuard", () => {
         initialRemainingMs={1000}
         hasPasskey
         google={false}
+        pin={{ status: "none" }}
       />,
     );
     expect(html).toBe("");

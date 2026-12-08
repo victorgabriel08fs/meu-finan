@@ -1,13 +1,19 @@
 // Idle lock ("Bloqueio automático", doc 01 §11.3), pure so the server and the
 // client share the rules. A session unused for longer than the chosen time is
-// locked: the cookie stays valid, but nothing answers until the person signs
-// in again (passkey, password or Google). Measured on the server from
-// `session.last_active_at`; the client only anticipates it.
+// locked: the cookie stays valid, but nothing answers until the person types
+// the PIN (src/lib/security/pin.ts) or signs in again (passkey, password or
+// Google). Measured on the server from `session.last_active_at`; the client
+// only anticipates it.
 
-/** The choices in Ajustes › Segurança, in minutes. */
-export const IDLE_LOCK_MINUTES = [5, 15, 30, 60] as const;
+/** The times in Ajustes › Segurança, in minutes. */
+export const IDLE_LOCK_MINUTES = [1, 5, 15, 30, 60, 240] as const;
 export type IdleLockMinutes = (typeof IDLE_LOCK_MINUTES)[number];
 export const DEFAULT_IDLE_LOCK_MINUTES: IdleLockMinutes = 15;
+/** "Nunca": the person turned the lock off for themself. */
+export const IDLE_LOCK_OFF = 0;
+/** Every choice in Ajustes › Segurança, "Nunca" last. */
+export const IDLE_LOCK_CHOICES = [...IDLE_LOCK_MINUTES, IDLE_LOCK_OFF] as const;
+export type IdleLockChoice = (typeof IDLE_LOCK_CHOICES)[number];
 
 /** The server writes the session's activity at most this often. */
 export const ACTIVITY_TOUCH_INTERVAL_MS = 30_000;
@@ -87,37 +93,49 @@ export function shouldTouchActivity(
   return now.getTime() - last >= intervalMs;
 }
 
-export function isIdleLockMinutes(value: unknown): value is IdleLockMinutes {
-  return IDLE_LOCK_MINUTES.some((minutes) => minutes === value);
+export function isIdleLockChoice(value: unknown): value is IdleLockChoice {
+  return IDLE_LOCK_CHOICES.some((choice) => choice === value);
 }
 
 /** A stored or submitted value; anything unknown becomes the default. */
-export function toIdleLockMinutes(value: unknown): IdleLockMinutes {
-  return isIdleLockMinutes(value) ? value : DEFAULT_IDLE_LOCK_MINUTES;
+export function toIdleLockChoice(value: unknown): IdleLockChoice {
+  return isIdleLockChoice(value) ? value : DEFAULT_IDLE_LOCK_MINUTES;
 }
 
 /**
  * The time that applies, in (possibly fractional) minutes: the person's
  * choice, shortened by the environment's cap (IDLE_LOCK_SECONDS, for the e2e
- * tests). The cap never lengthens it.
+ * tests); null for "Nunca". The cap never lengthens it, and never turns on a
+ * lock the person turned off.
  */
 export function effectiveIdleMinutes(
-  chosen: IdleLockMinutes,
+  chosen: IdleLockChoice,
   capSeconds: number | null,
-): number {
+): number | null {
+  if (chosen === IDLE_LOCK_OFF) return null;
   if (capSeconds === null || !(capSeconds > 0)) return chosen;
   return Math.min(chosen, capSeconds / 60);
 }
 
-/** "5 minutos", "1 hora": the time in a sentence. */
+/** "5 minutos", "1 hora", "4 horas": the time in a sentence. */
 export function idleLockLabel(minutes: number): string {
-  if (minutes === 60) return "1 hora";
+  if (minutes >= 60 && minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} ${hours === 1 ? "hora" : "horas"}`;
+  }
   if (minutes >= 1) {
     const whole = Math.round(minutes);
     return `${whole} ${whole === 1 ? "minuto" : "minutos"}`;
   }
   const seconds = Math.round(minutes * 60);
   return `${seconds} segundos`;
+}
+
+/** "1 min", "1 hora", "Nunca": a choice on its chip. */
+export function idleLockChoiceLabel(choice: IdleLockChoice): string {
+  if (choice === IDLE_LOCK_OFF) return "Nunca";
+  if (choice >= 60) return idleLockLabel(choice);
+  return `${choice} min`;
 }
 
 /**

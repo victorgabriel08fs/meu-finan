@@ -8,27 +8,35 @@ import { Button } from "@/components/ui/button";
 import { SheetContent } from "@/components/ui/sheet";
 import { RECENT_SIGN_IN_MINUTES } from "@/lib/security/recent-sign-in";
 
-/** Back to Ajustes after signing in again. */
-const SIGN_IN_AGAIN_PATH = "/entrar?voltar=%2Fajustes";
+const DEFAULT_DESCRIPTION = `Por segurança, exportar ou excluir os seus dados pede um login feito há menos de ${RECENT_SIGN_IN_MINUTES} minutos.`;
 
 /**
  * "Entre de novo para continuar": exporting or deleting all the data needs a
  * sign-in made in the last few minutes (src/lib/security/recent-sign-in.ts).
  * Signing out and in again, instead of asking for the password here, keeps
  * a passkey of another account on the same device from switching people.
+ * Creating the unlock PIN without the current one uses it too, with its own
+ * sentence and way back.
  */
 export function RecentSignInContent({
   swap = false,
   onCancel,
+  description = DEFAULT_DESCRIPTION,
+  returnTo = "/ajustes",
 }: {
   swap?: boolean;
   onCancel: () => void;
+  description?: string;
+  /** Where to come back after signing in again (a same-origin path). */
+  returnTo?: string;
 }) {
   const [pending, setPending] = useState(false);
 
   async function signInAgain() {
     setPending(true);
-    if (await signOutTo(SIGN_IN_AGAIN_PATH)) return;
+    if (await signOutTo(`/entrar?voltar=${encodeURIComponent(returnTo)}`)) {
+      return;
+    }
     toast.error("Não foi possível sair. Tente de novo.");
     setPending(false);
   }
@@ -37,7 +45,7 @@ export function RecentSignInContent({
     <SheetContent
       swap={swap}
       title="Entre de novo para continuar"
-      description={`Por segurança, exportar ou excluir os seus dados pede um login feito há menos de ${RECENT_SIGN_IN_MINUTES} minutos.`}
+      description={description}
       footer={
         <>
           <Button

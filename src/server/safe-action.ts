@@ -11,6 +11,7 @@ import { RECENT_SIGN_IN_REQUIRED } from "@/lib/security/recent-sign-in";
 import {
   getAdmin,
   getRecentSignIn,
+  getSessionState,
   requireSignedIn,
   requireUser,
 } from "@/server/dal";
@@ -42,6 +43,16 @@ export const actionClient = createSafeActionClient({
 export const authAction = actionClient.use(async ({ next }) => {
   const user = await requireUser({ locked: "refuse" });
   return next({ ctx: { user } });
+});
+
+/**
+ * Only for unlocking with the PIN (doc 01 §11.3): hands over the session
+ * state, whatever it is, and the action decides. The only client besides the
+ * pulse that accepts a locked session; it never counts as use.
+ */
+export const lockedSessionAction = actionClient.use(async ({ next }) => {
+  const state = await getSessionState();
+  return next({ ctx: { state } });
 });
 
 /**

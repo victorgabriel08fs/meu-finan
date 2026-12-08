@@ -16,6 +16,7 @@ export * from "./mood";
 export * from "./personal-goals";
 export * from "./planning";
 export * from "./relations";
+export * from "./security";
 export * from "./settings";
 export * from "./sharing";
 export * from "./sleep";
