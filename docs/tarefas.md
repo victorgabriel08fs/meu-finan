@@ -252,6 +252,12 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 - **Cache de finanças por pessoa** (`'use cache'` com tags `u:{id}:…`): descartado (doc 01 §8); só `rates` tem cache.
 - **Troca de mês** mostra o skeleton por um instante (aceito pelo dono, doc 02 §5.17).
 
+## Ideias para o futuro
+
+Registradas para decidir depois; ainda sem plano nem prioridade.
+
+- [ ] **Veículos** (pedido do dono em 06/12/2026): cadastrar os veículos da pessoa e ver quanto cada um gasta (combustível, manutenção, seguro, IPVA, estacionamento etc.), por mês e por quilômetro, a partir dos lançamentos ligados ao veículo. Inclui uma análise da **precisão da autonomia estimada pelo veículo**: a cada abastecimento, registrar litros, odômetro e a autonomia que o painel mostrava, e comparar com o consumo real (km/l medido entre abastecimentos de tanque cheio), mostrando o erro médio da estimativa. Cálculos em `src/lib/finance` (funções puras, com testes).
+
 ## Entregue
 
 ### Bloqueio por inatividade (versão 0.18.0) — 03/12/2026
