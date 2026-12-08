@@ -254,6 +254,17 @@ A tarefa foi entregue em 18/11/2026 (ver "Entregue"). Fica para depois:
 - **Cache de finanças por pessoa** (`'use cache'` com tags `u:{id}:…`): descartado (doc 01 §8); só `rates` tem cache.
 - **Troca de mês** mostra o skeleton por um instante (aceito pelo dono, doc 02 §5.17).
 
+## Ideias para o futuro
+
+### Módulo de acompanhamento de preços de produtos desejados (tarefa futura, não iniciada)
+
+Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026.
+
+- Cada item: nome, link da loja, preço-alvo, meta opcional ligada (a economia para comprá-lo) e histórico de preço.
+- Alerta (sino e push) quando o preço cai até o alvo ou cai de forma relevante.
+- Começar pela API do Mercado Livre e pelo preço informado à mão, atrás de uma flag (a registrar em `src/lib/flags/registry.ts`, desligada por padrão, só para o dono no início).
+- Riscos: (1) mais um cron para consultar os preços; o plano Hobby da Vercel já está com 7 crons no `vercel.json`, no limite que a Vercel aceitou, então talvez seja preciso juntar a consulta num cron existente; (2) ler preço de outras lojas por scraping fere termos de uso e quebra com facilidade, então só fontes com API oficial ou preço manual; (3) o preço de um link é dado público, mas a lista de desejos é da pessoa: isolar por conta como o resto.
+
 ## Entregue
 
 ### Bloqueio com PIN (versão 0.28.0) — 08/12/2026
