@@ -13,6 +13,7 @@ import {
   passkey,
   session,
   user,
+  userPin,
 } from "@/server/db/schema";
 import {
   parseAccessToken,
@@ -176,6 +177,8 @@ export async function acceptAccessLink(
       });
     }
     await tx.delete(session).where(eq(session.userId, found.userId));
+    // A reset also forgets the unlock PIN (doc 01 §11.3).
+    await tx.delete(userPin).where(eq(userPin.userId, found.userId));
     const removePasskeys = found.purpose === "reset" && input.removePasskeys;
     let removedSocialLinks = false;
     if (removePasskeys) {

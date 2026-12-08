@@ -69,8 +69,8 @@ export const userSettings = pgTable(
     // Null: the default notices (doc 02 §6.14), later events included.
     notificationPrefs:
       jsonb("notification_prefs").$type<StoredNotificationPreferences>(),
-    // "Bloqueio automático" (doc 02 §6.14), in minutes; only with the flag
-    // bloqueio_inatividade (src/lib/security/idle-lock.ts).
+    // "Bloqueio automático" (doc 02 §6.14), in minutes, 0 for "Nunca"; only
+    // with the flag bloqueio_inatividade (src/lib/security/idle-lock.ts).
     idleLockMinutes: smallint("idle_lock_minutes").notNull().default(15),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -95,7 +95,7 @@ export const userSettings = pgTable(
     ),
     check(
       "user_settings_idle_lock_minutes_check",
-      sql`${t.idleLockMinutes} in (5, 15, 30, 60)`,
+      sql`${t.idleLockMinutes} in (0, 1, 5, 15, 30, 60, 240)`,
     ),
     check(
       "user_settings_notification_prefs_check",

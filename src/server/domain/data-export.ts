@@ -116,6 +116,8 @@ export const EXPORTED_USER_TABLES = [
 export const NOT_EXPORTED_USER_TABLES: Record<string, string> = {
   access_links:
     "Links de convite e redefinição: só guardam segredos (seletor e hash) e datas.",
+  user_pin:
+    "PIN de desbloqueio: só guarda o hash (como a senha) e as tentativas erradas.",
 };
 
 // Every column except user_id (and the secrets, where a table has them).

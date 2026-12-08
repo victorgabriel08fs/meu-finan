@@ -17,6 +17,7 @@ import {
 } from "@/lib/security/idle-lock";
 import { db } from "@/server/db/client";
 import { getIdleLockPolicy } from "@/server/domain/session-activity";
+import { resetPinAttempts } from "@/server/domain/session-pin";
 import { logEvent, requestMeta } from "@/server/observability/log";
 import { hasUserVerification } from "@/server/security/passkey-uv";
 
@@ -79,4 +80,32 @@ export function requirePasskeyUserVerification(ctx: AuthContext): void {
     code: PASSKEY_UV_REQUIRED,
     message: PASSKEY_UV_REQUIRED_MESSAGE,
   });
+}
+
+/** Sign-ins that clear the wrong PIN attempts (the PIN's way out). */
+const PIN_RESET_PATHS: readonly string[] = [
+  "/sign-in/email",
+  PASSKEY_SIGN_IN_PATH,
+  "/callback/:id",
+];
+
+/**
+ * Hook `after`: a real sign-in (password, passkey or Google) clears the
+ * person's wrong PIN attempts, unblocking the PIN. Outside any transaction;
+ * never throws: the sign-in already succeeded.
+ */
+export async function resetPinAttemptsAfterSignIn(
+  ctx: AuthContext,
+): Promise<void> {
+  if (!PIN_RESET_PATHS.includes(ctx.path)) return;
+  const created = ctx.context.newSession;
+  if (!created) return;
+  try {
+    await resetPinAttempts(created.user.id, db);
+  } catch (error) {
+    ctx.context.logger.error(
+      "[auth] could not clear the PIN attempts",
+      error instanceof Error ? error.message : error,
+    );
+  }
 }

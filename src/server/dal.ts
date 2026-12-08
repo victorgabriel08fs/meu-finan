@@ -25,6 +25,7 @@ import {
   touchIntervalMs,
   unlockPath,
 } from "@/lib/security/idle-lock";
+import type { PinStatus } from "@/lib/security/pin";
 import { isRecentSignIn } from "@/lib/security/recent-sign-in";
 import { auth } from "@/server/auth";
 import { DomainError } from "@/server/domain/errors";
@@ -33,6 +34,7 @@ import {
   getIdleLockPolicy,
   touchSessionActivity,
 } from "@/server/domain/session-activity";
+import { getPinStatus } from "@/server/domain/session-pin";
 import { getFlags } from "@/server/flags";
 import { safeRedirectPath } from "@/server/security/guards";
 
@@ -54,8 +56,8 @@ type AuthSessionResult = NonNullable<
  * - signed-out: no session, an expired one, or a deactivated account (a
  *   sign-in racing the deactivation could leave a session behind);
  * - locked: the session was idle for longer than the person's time, with the
- *   flag bloqueio_inatividade on; only /desbloquear and the unlock itself
- *   answer it;
+ *   flag bloqueio_inatividade on; only /desbloquear, the PIN unlock and the
+ *   sign-in answer it;
  * - active: `lock` is the time left, or null with the flag off.
  * There is no cookie cache, so the user row (role, ban) is read fresh on
  * every request. Deduplicated per request.
@@ -299,6 +301,7 @@ export type UnlockState =
       user: CurrentUser;
       minutes: number;
       hasPasskey: boolean;
+      pin: PinStatus;
     };
 
 /**
@@ -308,10 +311,15 @@ export type UnlockState =
 export async function getUnlockState(): Promise<UnlockState> {
   const state = await getSessionState();
   if (state.status !== "locked") return { status: state.status };
+  const [passkeys, pin] = await Promise.all([
+    countUserPasskeys(state.session.user.id),
+    getPinStatus(state.session.user.id),
+  ]);
   return {
     status: "locked",
     user: toCurrentUser(state.session.user),
     minutes: state.minutes,
-    hasPasskey: (await countUserPasskeys(state.session.user.id)) > 0,
+    hasPasskey: passkeys > 0,
+    pin,
   };
 }
