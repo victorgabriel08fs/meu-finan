@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandMark } from "@/components/brand/brand-mark";
 import { UnlockPanel } from "@/components/lock/unlock-panel";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { socialSignInErrorMessage } from "@/lib/auth/social";
@@ -21,15 +20,9 @@ export default function UnlockPage({
   searchParams,
 }: PageProps<"/desbloquear">) {
   return (
-    <>
-      <div className="mb-8 flex items-center gap-3">
-        <BrandMark />
-        <span className="font-bold text-[17px] text-fg">Prumo</span>
-      </div>
-      <Suspense fallback={<UnlockSkeleton />}>
-        <Unlock searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense fallback={<UnlockSkeleton />}>
+      <Unlock searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -68,13 +61,12 @@ async function Unlock({
 
 function UnlockSkeleton() {
   return (
-    <LoadingRegion className="flex flex-col gap-6 rounded-card bg-surface p-6 shadow-card">
-      <Skeleton className="size-14 rounded-full" />
-      <Skeleton className="h-9 w-3/4 rounded-chip" />
-      <Skeleton className="h-11 rounded-chip" />
-      <Skeleton className="h-10 rounded-chip" />
-      <Skeleton className="h-13 rounded-control" />
-      <Skeleton className="h-13 rounded-control" />
+    <LoadingRegion className="flex flex-1 flex-col items-center gap-6 sm:flex-none sm:rounded-card sm:bg-surface sm:p-8 sm:shadow-card">
+      <Skeleton className="h-6 w-24 rounded-chip" />
+      <Skeleton className="size-16 rounded-full" />
+      <Skeleton className="h-6 w-40 rounded-chip" />
+      <Skeleton className="h-8 w-3/4 rounded-chip" />
+      <Skeleton className="mt-auto h-64 w-full rounded-card" />
     </LoadingRegion>
   );
 }

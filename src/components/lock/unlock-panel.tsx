@@ -18,6 +18,7 @@ import {
 } from "@/app/(auth)/entrar/login-errors";
 import { GoogleMark } from "@/components/auth/google-mark";
 import { signOutTo } from "@/components/auth/sign-out";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -453,61 +454,86 @@ export function UnlockPanel({
   const passkeyAvailable = hasPasskey && passkeySupported;
   const lead =
     mode === "pin"
-      ? "Digite seu PIN para continuar."
+      ? "Digite seu PIN."
       : forgot
         ? `Confirme com ${passkeyAvailable ? "a passkey ou a senha" : "a senha"}. Depois, você cria um PIN novo.`
-        : "Confirme que é você para continuar.";
+        : "Confirme que é você.";
+
+  const pinStatus =
+    pending === "pin" || pending === "new-pin" ? (
+      <span className="text-callout text-fg-2" aria-hidden="true">
+        {pending === "pin" ? "Verificando…" : "Salvando…"}
+      </span>
+    ) : (
+      <FieldError id={`${errorId}-pin`} className="justify-center">
+        {pinError}
+      </FieldError>
+    );
 
   return (
-    <div className="flex flex-col gap-6 rounded-card bg-surface p-6 shadow-card [@media(max-height:800px)]:gap-3 [@media(max-height:800px)]:p-4">
-      <div className="flex flex-col items-start gap-4">
-        <PadlockIcon open={unlocked || !closed} />
+    <div className="flex min-h-full flex-1 flex-col gap-6 sm:min-h-0 sm:flex-none sm:rounded-card sm:bg-surface sm:p-8 sm:shadow-card [@media(max-height:800px)]:gap-4 [@media(max-height:700px)]:gap-3">
+      <div
+        aria-hidden="true"
+        className="flex items-center justify-center gap-2 [@media(max-height:700px)]:hidden"
+      >
+        <BrandMark />
+        <span className="font-bold text-[17px] text-fg">Prumo</span>
+      </div>
+      <header className="flex flex-col items-center gap-1 text-center">
+        {mode === "new-pin" ? (
+          <PadlockIcon open={unlocked || !closed} />
+        ) : (
+          <div className="relative grid size-16 place-items-center rounded-full bg-surface-2 font-semibold text-fg text-title-2 [@media(max-height:800px)]:size-12">
+            <span aria-hidden="true">
+              {(name.trim()[0] ?? email[0] ?? "?").toUpperCase()}
+            </span>
+            <PadlockIcon badge open={unlocked || !closed} />
+          </div>
+        )}
+        {mode === "new-pin" ? null : (
+          <>
+            <span className="mt-2 break-words text-fg text-headline">
+              {name}
+            </span>
+            <span className="break-words text-caption text-fg-3" title={email}>
+              <BreakableEmail email={email} />
+            </span>
+          </>
+        )}
         <h1
           ref={setHeading}
           id={headingId}
           tabIndex={-1}
           className={cn(
-            "w-full break-words pe-2 text-balance text-fg outline-none",
-            variant === "page" ? "text-title-1" : "text-title-2",
+            "mt-4 w-full break-words text-balance text-fg outline-none",
+            variant === "page"
+              ? "text-title-2 sm:text-title-1"
+              : "text-title-2",
           )}
         >
           {mode === "new-pin" ? "Crie um PIN novo" : "Prumo bloqueado"}
         </h1>
         {mode === "new-pin" ? (
-          <p id={`${ids}-pin-label`} className="text-body text-fg-2">
+          <p
+            id={`${ids}-pin-label`}
+            className="text-balance text-body text-fg-2"
+          >
             {newPinStep === "first"
               ? "São 6 números para desbloquear o Prumo."
               : "Digite o PIN de novo."}
           </p>
         ) : (
-          <p className="text-body text-fg-2">
-            Por segurança, o Prumo bloqueia depois de {idleLockLabel(minutes)}{" "}
-            sem uso. {lead}
-          </p>
+          <>
+            <p className="text-balance text-body text-fg-2">{lead}</p>
+            <p className="text-caption text-fg-3 [@media(max-height:700px)]:hidden">
+              Bloqueado após {idleLockLabel(minutes)} sem uso.
+            </p>
+          </>
         )}
-        {mode === "new-pin" ? null : (
-          <div className="flex w-full min-w-0 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 font-semibold text-fg text-headline"
-            >
-              {(name.trim()[0] ?? email[0] ?? "?").toUpperCase()}
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="break-words text-fg text-headline">{name}</span>
-              <span
-                className="break-words text-caption text-fg-3"
-                title={email}
-              >
-                <BreakableEmail email={email} />
-              </span>
-            </span>
-          </div>
-        )}
-      </div>
+      </header>
 
       {mode === "pin" ? (
-        <div className="flex flex-col gap-4 [@media(max-height:800px)]:gap-2">
+        <section className="mt-auto flex flex-col items-center gap-3 [@media(max-height:800px)]:gap-2">
           <span id={`${ids}-pin-label`} className="sr-only">
             PIN
           </span>
@@ -518,19 +544,17 @@ export function UnlockPanel({
             disabled={busy}
             invalid={pinInvalid}
             labelId={`${ids}-pin-label`}
+            status={pinStatus}
+            verifying={pending === "pin"}
             autoFocus
           />
-          <FieldError id={`${errorId}-pin`} className="justify-center">
-            {pinError}
-          </FieldError>
           <FieldError id={`${errorId}-passkey`}>{passkeyError}</FieldError>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap justify-center gap-x-2">
             {passkeyAvailable ? (
               <Button
                 type="button"
                 variant="ghost"
-                size="lg"
-                className="w-full"
+                size="md"
                 loading={pending === "passkey"}
                 disabled={busy}
                 onClick={unlockWithPasskey}
@@ -541,17 +565,16 @@ export function UnlockPanel({
             <Button
               type="button"
               variant="ghost"
-              size="lg"
-              className="w-full"
+              size="md"
               disabled={busy}
               onClick={() => toFallback({ forgot: true })}
             >
               Esqueci o PIN
             </Button>
           </div>
-        </div>
+        </section>
       ) : mode === "new-pin" ? (
-        <div className="flex flex-col gap-4">
+        <section className="mt-auto flex flex-col items-center gap-4">
           <PinPad
             key={newPinStep}
             value={pinValue}
@@ -560,10 +583,9 @@ export function UnlockPanel({
             disabled={busy}
             invalid={pinInvalid}
             labelId={`${ids}-pin-label`}
+            status={pinStatus}
+            verifying={pending === "new-pin"}
           />
-          <FieldError id={`${errorId}-pin`} className="justify-center">
-            {pinError}
-          </FieldError>
           <Button
             type="button"
             variant="ghost"
@@ -574,7 +596,7 @@ export function UnlockPanel({
           >
             Agora não
           </Button>
-        </div>
+        </section>
       ) : (
         <>
           {pinNotice ? (
@@ -730,23 +752,24 @@ export function UnlockPanel({
       )}
 
       {mode === "new-pin" ? null : (
-        <div className="flex flex-col gap-3 border-border border-t pt-4">
+        <footer className="flex flex-col items-center gap-2 pt-2 sm:border-border sm:border-t sm:pt-4">
           <Button
             type="button"
             variant="ghost"
-            size="lg"
-            className="w-full"
+            size="sm"
             loading={pending === "sign-out"}
             disabled={busy}
             onClick={signOut}
           >
             Não é você? Sair
           </Button>
-          <p className="text-caption text-fg-3">
-            Sem como confirmar? Saia e peça a quem administra o app um link para
-            redefinir o acesso.
-          </p>
-        </div>
+          {mode === "fallback" ? (
+            <p className="text-balance text-center text-caption text-fg-3">
+              Sem como confirmar? Saia e peça a quem administra o app um link
+              para redefinir o acesso.
+            </p>
+          ) : null}
+        </footer>
       )}
 
       <output className="sr-only" aria-live="polite">
@@ -776,8 +799,14 @@ function BreakableEmail({ email }: { email: string }) {
   );
 }
 
-/** The padlock in its --primary-soft disc: closes as it locks, opens as it unlocks. */
-function PadlockIcon({ open }: { open: boolean }) {
+/** The padlock in its --primary-soft disc (a badge on the avatar, or alone in new-pin): closes as it locks, opens as it unlocks. */
+function PadlockIcon({
+  open,
+  badge = false,
+}: {
+  open: boolean;
+  badge?: boolean;
+}) {
   const reduce = useReducedMotion() === true;
   const swap = {
     duration: (reduce ? REDUCED_FADE_MS : ICON_SWAP_MS) / 1000,
@@ -786,7 +815,12 @@ function PadlockIcon({ open }: { open: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-14 place-items-center rounded-full bg-primary-soft text-on-primary-soft [&_svg]:size-7"
+      className={cn(
+        "grid place-items-center rounded-full bg-primary-soft text-on-primary-soft",
+        badge
+          ? "absolute -right-1 -bottom-1 size-6 ring-2 ring-bg sm:ring-surface [&_svg]:size-3.5"
+          : "size-12 [&_svg]:size-6",
+      )}
     >
       <AnimatePresence initial={false}>
         <m.span
