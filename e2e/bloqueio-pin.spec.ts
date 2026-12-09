@@ -97,7 +97,9 @@ test("o PIN desbloqueia pela camada na mesma sessão, sem recarregar, e mantém 
   await page.evaluate(() => Reflect.set(window, "e2eMarca", true));
   await waitForLock(page);
   const layer = lockedLayer(page);
-  await expect(layer.getByText("Digite seu PIN para continuar.")).toBeVisible();
+  await expect(
+    layer.getByText("Digite seu PIN.", { exact: true }),
+  ).toBeVisible();
   await expectNoA11yViolations(page);
 
   // The physical keyboard types too.
@@ -125,10 +127,21 @@ test("PIN errado mostra as tentativas; a última avisa e cabe a 360×780; o cert
   await waitForLock(page);
   const layer = lockedLayer(page);
 
+  // The status slot under the dots is reserved: the error does not move the
+  // buttons below it.
+  const forgot = layer.getByRole("button", { name: "Esqueci o PIN" });
+  await page.waitForTimeout(600); // the layer's entry animation (240 ms) ends
+  const forgotBefore = await forgot.boundingBox();
+  expect(forgotBefore).not.toBeNull();
+
   await typePin(layer, "111111");
   await expect(
     layer.getByText("PIN incorreto. Você tem mais 4 tentativas."),
   ).toBeVisible({ timeout: 30_000 });
+  const forgotAfter = await forgot.boundingBox();
+  expect(forgotAfter?.y, "Esqueci o PIN não se mexe com o erro").toBe(
+    forgotBefore?.y,
+  );
   await typePin(layer, "222222");
   await expect(
     layer.getByText("PIN incorreto. Você tem mais 3 tentativas."),

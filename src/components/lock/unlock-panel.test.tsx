@@ -26,9 +26,7 @@ describe("UnlockPanel", () => {
   it("leads with the passkey and keeps the password one tap away", () => {
     const html = renderToStaticMarkup(<UnlockPanel {...base} hasPasskey />);
     expect(html).toContain("Prumo bloqueado");
-    expect(html).toContain(
-      "Por segurança, o Prumo bloqueia depois de 15 minutos sem uso.",
-    );
+    expect(html).toContain("Bloqueado após 15 minutos sem uso.");
     expect(html).toContain("Ana Souza");
     expect(html).toContain('title="ana@exemplo.com"');
     expect(html).toContain("Desbloquear com passkey");
@@ -42,7 +40,7 @@ describe("UnlockPanel", () => {
     const html = renderToStaticMarkup(
       <UnlockPanel {...base} hasPasskey={false} google minutes={60} />,
     );
-    expect(html).toContain("depois de 1 hora sem uso");
+    expect(html).toContain("após 1 hora sem uso");
     expect(html).not.toContain("Desbloquear com passkey");
     expect(html).not.toContain("Usar senha");
     expect(html).toContain('autoComplete="current-password"');
@@ -69,7 +67,7 @@ describe("UnlockPanel with a PIN", () => {
         pin={{ status: "ready", attemptsLeft: 5 }}
       />,
     );
-    expect(html).toContain("Digite seu PIN para continuar.");
+    expect(html).toContain("Digite seu PIN.");
     expect(html).toContain("0 de 6 números");
     expect(html).toContain('aria-label="Apagar"');
     expect(html).toContain("Usar passkey");
@@ -102,7 +100,7 @@ describe("UnlockPanel with a PIN", () => {
     expect(withNone).toBe(
       renderToStaticMarkup(<UnlockPanel {...base} hasPasskey />),
     );
-    expect(withNone).toContain("Confirme que é você para continuar.");
+    expect(withNone).toContain("Confirme que é você.");
   });
 });
 
@@ -121,5 +119,19 @@ describe("IdleLockGuard", () => {
       />,
     );
     expect(html).toBe("");
+  });
+
+  it("shows the help line only in the password mode, and the brand", () => {
+    const pinMode = renderToStaticMarkup(
+      <UnlockPanel
+        {...base}
+        hasPasskey
+        pin={{ status: "ready", attemptsLeft: 5 }}
+      />,
+    );
+    expect(pinMode).toContain("Prumo");
+    expect(pinMode).not.toContain("Sem como confirmar?");
+    const fallback = renderToStaticMarkup(<UnlockPanel {...base} hasPasskey />);
+    expect(fallback).toContain("Sem como confirmar?");
   });
 });
