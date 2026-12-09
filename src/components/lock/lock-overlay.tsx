@@ -162,9 +162,9 @@ export function LockOverlay({
         if (leavingRef.current) onClosed();
       }}
     >
-      <div className="flex min-h-full items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex min-h-full justify-center px-4 sm:items-center pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <m.div
-          className="w-full max-w-[440px]"
+          className="flex w-full max-w-[440px] flex-col"
           initial={reduce ? false : { y: CARD_RISE_PX }}
           animate={{ y: leaving && !reduce ? -CARD_EXIT_PX : 0 }}
           transition={

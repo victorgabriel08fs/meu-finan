@@ -271,6 +271,10 @@ Lista de desejos com preço-alvo e alerta de queda. Pedido do dono em 08/12/2026
 
 ## Entregue
 
+### Tela de desbloqueio redesenhada (versão 0.28.1) — 09/12/2026
+
+- [x] `/desbloquear` e a camada: coluna cheia sem cartão no celular, teclado na metade de baixo, marca, avatar com selo de cadeado, área de status de altura fixa (o erro não move os botões), vibração de 40 ms no PIN errado e rodapé compacto. Doc 02 §6.1 atualizado. Testes: `pin-pad`, `unlock-panel` e e2e `bloqueio-pin`.
+
 ### Bloqueio com PIN (versão 0.28.0) — 08/12/2026
 
 - [x] Tempos do Bloqueio automático: 1 min, 5 min, 15 min, 30 min, 1 hora, 4 horas e Nunca (chips; "Nunca" desliga o bloqueio só para a pessoa). Migração `0033` (`user_pin` e o `check` de `idle_lock_minutes`, com 0 = Nunca).

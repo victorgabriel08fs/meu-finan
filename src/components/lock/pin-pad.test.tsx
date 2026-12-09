@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PinPad, pinKeyOf, pressPinKey } from "./pin-pad";
+import { PinPad, pinKeyOf, pressPinKey, shouldVibrate } from "./pin-pad";
 
 describe("pressPinKey", () => {
   it("adds digits up to six and erases one at a time", () => {
@@ -51,5 +51,31 @@ describe("PinPad", () => {
       />,
     );
     expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(11);
+  });
+
+  it("renders the status slot and keeps the keys opaque while verifying", () => {
+    const html = renderToStaticMarkup(
+      <PinPad
+        value="123456"
+        onChange={() => {}}
+        onComplete={() => {}}
+        labelId="pin-label"
+        disabled
+        verifying
+        status={<span>Verificando…</span>}
+      />,
+    );
+    expect(html).toContain("Verificando…");
+    expect(html).not.toContain("disabled:opacity-40");
+    expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(11);
+  });
+});
+
+describe("shouldVibrate", () => {
+  it("vibrates only without reduced motion and with the API", () => {
+    const nav = { vibrate: () => true };
+    expect(shouldVibrate(false, nav)).toBe(true);
+    expect(shouldVibrate(true, nav)).toBe(false);
+    expect(shouldVibrate(false, undefined)).toBe(false);
   });
 });

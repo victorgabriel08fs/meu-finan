@@ -2,7 +2,7 @@
 
 import { Delete } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { PIN_LENGTH } from "@/lib/security/pin";
 import { cn } from "@/lib/utils";
 import { EASE_STANDARD, PIN_SHAKE_MS, PIN_SHAKE_PX } from "./motion";
@@ -33,6 +33,14 @@ export function pinKeyOf(key: string): PinKey | null {
   return null;
 }
 
+/** Vibrate on a wrong PIN only with motion allowed and where the browser can. */
+export function shouldVibrate(
+  reduce: boolean,
+  nav: Pick<Navigator, "vibrate"> | undefined,
+): boolean {
+  return !reduce && typeof nav?.vibrate === "function";
+}
+
 const ROWS: (PinKey | null)[][] = [
   ["1", "2", "3"],
   ["4", "5", "6"],
@@ -51,6 +59,10 @@ type PinPadProps = {
   /** The element that names the pad ("PIN", "Crie um PIN novo"). */
   labelId: string;
   autoFocus?: boolean;
+  /** Under the dots, in a slot of reserved height (error, "Verificando…"). */
+  status?: ReactNode;
+  /** Sending: the keys stay disabled but do not dim (no flicker). */
+  verifying?: boolean;
 };
 
 /**
@@ -67,6 +79,8 @@ export function PinPad({
   invalid = false,
   labelId,
   autoFocus = false,
+  status,
+  verifying = false,
 }: PinPadProps) {
   const reduce = useReducedMotion() === true;
   const groupRef = useRef<HTMLDivElement>(null);
@@ -75,7 +89,10 @@ export function PinPad({
   onChangeRef.current = onChange;
 
   useEffect(() => {
-    if (autoFocus) groupRef.current?.focus();
+    // Not a keyboard focus: no ring around the whole pad on load (typing
+    // still works); Tab and the arrows show it through :focus-visible.
+    if (autoFocus)
+      groupRef.current?.focus({ focusVisible: false } as FocusOptions);
   }, [autoFocus]);
 
   // The dots clear once the shake (or, with reduced motion, the red) is over.
@@ -87,6 +104,11 @@ export function PinPad({
     );
     return () => window.clearTimeout(timer);
   }, [invalid]);
+
+  // A short buzz on a wrong PIN; with reduced motion, only the colour.
+  useEffect(() => {
+    if (invalid && shouldVibrate(reduce, navigator)) navigator.vibrate(40);
+  }, [invalid, reduce]);
 
   const press = (key: PinKey) => {
     if (disabled) return;
@@ -117,7 +139,7 @@ export function PinPad({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the pad takes typed digits
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="flex flex-col items-center gap-6 rounded-card py-2 outline-offset-4"
+      className="flex flex-col items-center gap-3 rounded-card py-2 outline-offset-4"
     >
       <m.div
         aria-hidden="true"
@@ -159,7 +181,13 @@ export function PinPad({
       <p className="sr-only" aria-live="polite">
         {value.length} de {PIN_LENGTH} números
       </p>
-      <div className="grid grid-cols-3 gap-x-6 gap-y-3 [@media(max-height:800px)]:gap-y-2">
+      {/* One line reserved; a second one grows into the gap, the keypad stays. */}
+      <div className="relative h-5 w-full">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-center px-2 text-center">
+          {status}
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-x-6 gap-y-3 [@media(max-height:800px)]:gap-y-2">
         {ROWS.flat().map((key, index) =>
           key === null ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: the empty cell
@@ -173,7 +201,10 @@ export function PinPad({
               onClick={() => press(key)}
               className={cn(
                 "flex size-16 [@media(max-height:800px)]:size-12 items-center justify-center rounded-full text-fg text-title-2 tabular-nums",
-                "transition-[scale,background-color] duration-100 ease-standard active:scale-95 disabled:opacity-40",
+                "transition-[scale,background-color] duration-100 ease-standard active:scale-95",
+                verifying
+                  ? "pointer-events-none disabled:opacity-100"
+                  : "disabled:opacity-40",
                 key === "backspace"
                   ? "bg-transparent text-fg-2 hover:bg-surface-2 [&_svg]:size-6"
                   : "bg-surface-2 hover:bg-surface-3 active:bg-surface-3",
