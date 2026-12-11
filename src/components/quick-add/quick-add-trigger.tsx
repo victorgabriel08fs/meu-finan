@@ -1,10 +1,13 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { Suspense, useRef } from "react";
 import { AddFab } from "@/components/app/add-fab";
+import { useFlag } from "@/components/flags/flags-provider";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { type EntryKind, useQuickAddStore } from "@/stores/quick-add";
 import { preloadQuickAddForm } from "./preload";
+import { QuickAddMenu } from "./quick-add-menu";
 
 /**
  * Triggers of the global "Nova transação" sheet. They only flip the store, so
@@ -18,8 +21,26 @@ const preload = {
   onFocus: () => void preloadQuickAddForm(),
 };
 
-/** The "+" of the tab bar (doc 02 §4.2). Anchor of the quick-add tip. */
+/**
+ * The "+" of the tab bar (doc 02 §4.2). Anchor of the quick-add tip. With
+ * `assistente_pessoal`, holding it (or right click, Shift+F10) opens a menu;
+ * a short tap still opens the sheet. The flag arrives after the static shell,
+ * so the plain button (identical to the menu's trigger) shows until then.
+ */
 export function QuickAddFab() {
+  return (
+    <Suspense fallback={<PlainFab />}>
+      <FabWithMenu />
+    </Suspense>
+  );
+}
+
+function FabWithMenu() {
+  const menu = useFlag("assistente_pessoal");
+  return menu ? <MenuFab /> : <PlainFab />;
+}
+
+function PlainFab() {
   const openQuickAdd = useQuickAddStore((state) => state.openQuickAdd);
   return (
     <AddFab
@@ -28,6 +49,32 @@ export function QuickAddFab() {
       {...preload}
       onClick={() => openQuickAdd()}
     />
+  );
+}
+
+/** Ignored right after the menu opens: the release of a long press can click. */
+const GHOST_CLICK_MS = 600;
+
+function MenuFab() {
+  const openQuickAdd = useQuickAddStore((state) => state.openQuickAdd);
+  const openedAt = useRef(0);
+  return (
+    <QuickAddMenu
+      onOpenChange={(open) => {
+        if (open) openedAt.current = performance.now();
+      }}
+    >
+      <AddFab
+        aria-haspopup="menu"
+        data-tip="quick-add"
+        className="select-none [-webkit-touch-callout:none]"
+        {...preload}
+        onClick={() => {
+          if (performance.now() - openedAt.current < GHOST_CLICK_MS) return;
+          openQuickAdd();
+        }}
+      />
+    </QuickAddMenu>
   );
 }
 
