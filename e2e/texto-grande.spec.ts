@@ -146,7 +146,7 @@ test("a barra inferior a 200% fica só com ícones, com os quatro links nomeados
   await page.goto("/inicio");
   await settle(page);
   const bar = page.getByRole("navigation", { name: "Navegação principal" });
-  const names = ["Início", "Extrato", "Planejar", "Relatórios"];
+  const names = ["Início", "Extrato", "Assistente", "Relatórios"];
   const link = (name: string) => bar.getByRole("link", { name, exact: true });
   const labelWidth = async (name: string) =>
     (await link(name).locator("span").last().boundingBox())?.width ?? 0;

@@ -9,6 +9,12 @@ describe("manifest", () => {
     expect(data.short_name).toBe("Prumo");
   });
 
+  it("não divulga áreas atrás de flag", () => {
+    expect(JSON.stringify(data)).not.toMatch(
+      /assistente|humor|h[áa]bito|di[áa]rio/i,
+    );
+  });
+
   it("mantém id e start_url: quem instalou continua com o mesmo app", () => {
     expect(data.id).toBe("/");
     expect(data.start_url).toBe("/inicio");

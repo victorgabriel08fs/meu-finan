@@ -17,6 +17,7 @@ import {
   Sprout,
   SunMoon,
   Tag,
+  Target,
   ToggleRight,
   Users,
   UsersRound,
@@ -184,6 +185,14 @@ async function Settings() {
       <section aria-labelledby="ajustes-organizacao">
         <SectionHeader id="ajustes-organizacao" title="Organização" />
         <InsetList aria-labelledby="ajustes-organizacao">
+          {flags.assistente_pessoal ? (
+            <InsetListItem
+              icon={<Target />}
+              label="Planejar"
+              description="Orçamentos, metas e simulador"
+              href="/planejar/orcamentos"
+            />
+          ) : null}
           <InsetListItem
             icon={<Shapes />}
             label="Categorias"
@@ -407,8 +416,8 @@ function SettingsSkeleton() {
       {/* Preferências: 36 + 3 × 52 + 2 hairlines = 194 */}
       <Skeleton className="h-48.5 rounded-2xl" />
       {/* Organização: 36 + 64 + 1 + 64 = 165. The "Compartilhado" row (+65)
-          only shows with financas_compartilhadas, off by default: size for
-          the default. */}
+          only shows with financas_compartilhadas, and "Planejar" (+65) with
+          assistente_pessoal, both off by default: size for the default. */}
       <Skeleton className="h-41.25 rounded-2xl" />
       {/* Dados, with importar_extrato on (the default): importar, exportar
           CSV, exportar tudo and excluir, 36 + 4 × 64 + 3 hairlines = 295 */}

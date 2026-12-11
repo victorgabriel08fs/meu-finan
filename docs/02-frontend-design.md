@@ -441,7 +441,8 @@ Filtros e período vivem na URL (`?mes=2026-10&conta=…&categoria=…`) com **n
 - 5 posições de mesma largura. Ícone 24 px + rótulo `micro` visível. Com texto grande, quando a barra tem menos de 21,5 rem, **só os ícones** ficam à vista e o rótulo vira `sr-only` (o link segue com o nome). A barra cresce em `rem` até 80 px (`--tab-bar-h`), o ícone até 28 px e a pílula até 36 px de altura.
 - Ativo: ícone e rótulo em `--primary`, pílula `--primary-soft` de 56 × 30 px atrás do ícone, que **desliza** entre abas (spring de seleção, `layoutId`).
 - Inativo: `--text-3`. Badge numérico (`--danger`, 16 px) para contas vencendo hoje, no ícone de Início.
-- Centro: botão **+** 52 × 52 px (até 60 px com texto grande, `--fab`), raio 18, `--primary`, ícone `plus` 26 px em `--on-primary`, sombra do botão. Toque = abre "Nova transação" no tipo **Despesa**. Pressionar e segurar = menu rápido com Despesa / Receita / Transferência.
+- Centro: botão **+** 52 × 52 px (até 60 px com texto grande, `--fab`), raio 18, `--primary`, ícone `plus` 26 px em `--on-primary`, sombra do botão. Toque = abre "Nova transação" no tipo **Despesa**. Pressionar e segurar = menu rápido com Despesa / Receita / Transferência. O menu abre por toque longo (500 ms), clique direito, `Shift+F10` ou a tecla Menu, acima do botão e dentro da tela; hoje só com uma flag (README › Feature flags).
+- A terceira posição pode ser trocada por uma flag (README › Feature flags). Até as flags chegarem ela fica reservada e vazia, sem aba errada nem salto.
 - A tab bar **não se esconde** ao rolar (previsibilidade); fundo translúcido com blur.
 - Tocar na aba já ativa rola ao topo; tocar de novo volta à raiz da aba.
 

@@ -19,23 +19,52 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
-/** The four areas of the tab bar (doc 02 §4.1, §4.2), in order. */
+export const PLAN_NAV: NavItem = {
+  href: "/planejar/orcamentos",
+  match: "/planejar",
+  label: "Planejar",
+  icon: Target,
+};
+
+const HOME_NAV: NavItem = {
+  href: "/inicio",
+  match: "/inicio",
+  label: "Início",
+  icon: House,
+};
+const STATEMENT_NAV: NavItem = {
+  href: "/extrato",
+  match: "/extrato",
+  label: "Extrato",
+  icon: ReceiptText,
+};
+const REPORTS_NAV: NavItem = {
+  href: "/relatorios/visao-geral",
+  match: "/relatorios",
+  label: "Relatórios",
+  icon: ChartColumn,
+};
+
+/** The four areas of the sidebar (doc 02 §4.1, §4.2), in order. */
 export const PRIMARY_NAV: readonly NavItem[] = [
-  { href: "/inicio", match: "/inicio", label: "Início", icon: House },
-  { href: "/extrato", match: "/extrato", label: "Extrato", icon: ReceiptText },
-  {
-    href: "/planejar/orcamentos",
-    match: "/planejar",
-    label: "Planejar",
-    icon: Target,
-  },
-  {
-    href: "/relatorios/visao-geral",
-    match: "/relatorios",
-    label: "Relatórios",
-    icon: ChartColumn,
-  },
+  HOME_NAV,
+  STATEMENT_NAV,
+  PLAN_NAV,
+  REPORTS_NAV,
 ];
+
+/**
+ * The four tabs of the phone bar. With `assistente_pessoal` the third one is
+ * the Assistente and Planejar moves to Ajustes › Organização.
+ */
+export function primaryTabs(assistant: boolean): readonly NavItem[] {
+  return [
+    HOME_NAV,
+    STATEMENT_NAV,
+    assistant ? ASSISTANT_NAV : PLAN_NAV,
+    REPORTS_NAV,
+  ];
+}
 
 /** Reached from the avatar on phones; listed in the sidebar on desktop. */
 export const SETTINGS_NAV: NavItem = {

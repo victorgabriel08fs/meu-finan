@@ -3,6 +3,7 @@
 import { useAction } from "next-safe-action/hooks";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
+import { ScrollToHash } from "@/components/app/scroll-to-hash";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { saveMoodAction } from "@/server/actions/assistant";
@@ -45,7 +46,8 @@ export function MoodTodayCard({
   }
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card id="humor-hoje" className="flex scroll-mt-16 flex-col gap-4">
+      <ScrollToHash id="humor-hoje" />
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <MoodFields question="Como você está hoje?" draft={draft} />
         <Button
