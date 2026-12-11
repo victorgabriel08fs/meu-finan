@@ -57,7 +57,7 @@ const GHOST_CLICK_MS = 600;
 
 function MenuFab() {
   const openQuickAdd = useQuickAddStore((state) => state.openQuickAdd);
-  const openedAt = useRef(0);
+  const openedAt = useRef(Number.NEGATIVE_INFINITY);
   return (
     <QuickAddMenu
       onOpenChange={(open) => {
