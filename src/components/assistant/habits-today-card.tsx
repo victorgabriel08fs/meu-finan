@@ -3,6 +3,7 @@
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
+import { ScrollToHash } from "@/components/app/scroll-to-hash";
 import { useSheetTarget } from "@/components/planning/form/use-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -75,10 +76,12 @@ function TodayCard({
   const allDone = rows.length > 0 && rows.every((row) => row.stats.doneToday);
   return (
     <Card
+      id="habitos-hoje"
       role="region"
       aria-labelledby={titleId}
-      className="flex flex-col gap-2"
+      className="flex scroll-mt-16 flex-col gap-2"
     >
+      <ScrollToHash id="habitos-hoje" />
       <div className="flex items-start gap-3">
         <HabitsTodayHeader
           titleId={titleId}
